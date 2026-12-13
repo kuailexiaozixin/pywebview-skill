@@ -1,0 +1,13 @@
+# 上游代码快照：由 sync_upstream.py 在用户端补全，不随仓库分发
+pywebview/
+examples/AutoRewarder/
+examples/KLinePlayground/
+examples/StellarHub/
+examples/WatermarkRemover-AI/
+examples/littodoo/
+examples/pywebview-mcp/
+examples/pywebview-react-boilerplate/
+# 同步机制临时状态与缓存
+.sync_upstream/
+__pycache__/
+*.py[cod]
