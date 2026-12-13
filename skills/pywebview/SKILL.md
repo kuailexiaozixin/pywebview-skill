@@ -3,6 +3,7 @@
 name: pywebview
 description: >
   pywebview 桌面 WebView 库参考技能，把上游源码与 8 个真实示例编成可用的工程参考。具体功能：① 上游完整源码 + CODEMAP 模块路由——查某 API 行为在哪实现、按不变式诊断表排异常；② 8 个真实示例（7 个应用/框架 + pywebview-mcp 运行中窗口验证工具）的架构、桥接 4 模式、线程模型、打包模式；③ 使用工作流 SOP（需求分析 → 定后端 → 选骨架 → js_api Controller → 桥接 → 线程模型 → 安全 → 自动化测试 → 打包分发 → 调试排障，从零到可分发）。用途：写/改 pywebview 桌面应用、查 API 行为与异常根因、按 SOP 搭应用并做 js_api 自动化测试。
+license: MIT
 ---
 
 # pywebview 参考技能
