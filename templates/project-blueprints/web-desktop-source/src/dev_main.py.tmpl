@@ -1,0 +1,50 @@
+"""dev_main.py — 开发模式入口（热重载 + 浏览器预览，仅 asgi/wsgi 模式）
+
+使用方式：
+    uv run python src/dev_main.py
+    浏览器打开 http://127.0.0.1:5001
+
+说明：
+  - MODE="asgi"（FastHTML/FastAPI/Starlette）→ uvicorn reload=True
+  - MODE="wsgi"（Flask 等）→ wsgiref 无重载，仅浏览器预览
+  - MODE="static" → 无服务，退出并提示用 main.py 打开本地窗口
+
+源代码桌面模式入口：
+    启动.bat           # 一键创建项目 venv、安装依赖并启动
+    python src/main.py # 在当前解释器中直接启动
+"""
+import os
+import sys
+
+SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+if SRC_DIR not in sys.path:
+    sys.path.insert(0, SRC_DIR)
+
+def _load_app_module():
+    try:
+        import app as _m
+        return _m
+    except ImportError:
+        for name in sorted(os.listdir(SRC_DIR)):
+            candidate = os.path.join(SRC_DIR, name)
+            if os.path.isdir(candidate) and not name.startswith("_") \
+                    and os.path.isfile(os.path.join(candidate, "app.py")):
+                return __import__(f"{name}.app", fromlist=["app"])
+        raise ImportError("未找到 app 模块：检查 src/app.py 或 src/<pkg>/app.py")
+
+if __name__ == "__main__":
+    _mod = _load_app_module()
+    mode = getattr(_mod, "MODE", "asgi")
+    port = int(os.environ.get("PORT", 5001))
+    if mode == "asgi":
+        import uvicorn
+        print(f"[DEV] 开发模式: http://127.0.0.1:{port}")
+        print("[DEV] 代码修改后自动重载 (Ctrl+C 停止)")
+        uvicorn.run(_mod.app, host="127.0.0.1", port=port, reload=True)
+    elif mode == "wsgi":
+        from wsgiref.simple_server import make_server
+        print(f"[DEV] 开发模式（WSGI 无重载）: http://127.0.0.1:{port}")
+        make_server("127.0.0.1", port, _mod.app).serve_forever()
+    else:
+        print("[DEV] static 模式无 HTTP 服务，请用 python src/main.py 打开本地窗口")
+        sys.exit(2)

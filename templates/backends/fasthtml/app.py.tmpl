@@ -1,0 +1,33 @@
+"""app.py — FastHTML 业务逻辑（专属路线模板，见 templates/backends/README.md）
+
+MODE 约定：asgi（app 为 ASGI 对象，main.py 用 uvicorn 承载）。
+路由、组件和业务逻辑在此定义；main.py 会自动导入本模块。"""
+from fasthtml.common import *
+
+MODE = "asgi"
+
+app, rt = fast_app(
+    hdrs=(
+        Style("""
+            * { margin: 0; padding: 0; box-sizing: border-box; }
+            body { font-family: -apple-system, sans-serif; padding: 20px; }
+            .container { max-width: 800px; margin: auto; }
+        """),
+    ),
+)
+
+@rt("/")
+def index():
+    """首页"""
+    return Titled("{{APP_NAME}}",
+        Div(
+            H1("欢迎使用 {{APP_NAME}}"),
+            P("在此处开始编写您的业务逻辑。"),
+            cls="container"
+        )
+    )
+
+@rt("/healthz")
+def healthz():
+    """源代码服务的健康检查端点。"""
+    return {"ok": True}

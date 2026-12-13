@@ -1,0 +1,20 @@
+"""app.py — Flask 业务逻辑（专属路线模板，见 templates/backends/README.md）
+
+MODE 约定：wsgi（app 为 WSGI 可调用对象，main.py 用 wsgiref 承载）。
+Flask 的 app 本身即 WSGI 应用，与 ASGI 路线互不替换。"""
+from flask import Flask, jsonify
+
+MODE = "wsgi"
+
+app = Flask(__name__)
+
+@app.route("/")
+def index():
+    return ("<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
+            "<title>{{APP_NAME}}</title></head><body>"
+            "<h1>欢迎使用 {{APP_NAME}}</h1><p>在此处开始编写您的业务逻辑。</p>"
+            "</body></html>")
+
+@app.route("/healthz")
+def healthz():
+    return jsonify(ok=True)

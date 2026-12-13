@@ -1,0 +1,29 @@
+# 06 原生窗口质检工具
+
+> 上游 `docs/` 无窗口质检内容（只有调试模式与 DevTools 说明）；本文件全为本技能实证。配套脚本：`scripts/ui_window_verify.py`、`scripts/ui_automate.py`、`scripts/pywebview_capability_probe.py`、`scripts/run_ui_verify.bat`。
+> 本地实证时点：pywebview 6.2.1；质检脚本已对标准库 HTTP 页面跑通 `--no-shot` 模式（退出码 0）。
+
+## 导入与启动陷阱
+
+- 库导入名是 `webview`（不是 `pywebview`）：`import webview`。
+- `webview.start(func, args)` 的 `args` 必须是**可迭代对象（元组）**：正确写法 `webview.start(run_checks, (window, args))`。写成 `webview.start(run_checks, window, args)` 时第三个位置参数被误绑到 `localization` 形参，启动期报错、非运行期静默失败——以实测报错为准，不要按旧表述理解为「静默吞掉」。
+
+## 像素截图边界
+
+- **像素截图是可选增强，必须依赖真实显示器**：WebView2 的 `CoreWebView2` 只能在 UI 线程访问（须用 `form.Invoke` 调度），`CapturePreviewAsync` 需要窗口有真实渲染表面；隐藏窗口 / 无显示器的 headless 环境会截出 0 字节。截图前须先 `Show` 窗口；无显示器时自动降级为 DOM 法判空白，不影响主体检查。图像格式须用 `CoreWebView2CapturePreviewImageFormat.Png`（不是 `System.Drawing.Imaging.ImageFormat`）。
+- 需在**有窗口会话**运行（本地 Windows 桌面天然满足）；纯无界面 CI 应改用 headless 审计。无头截图可用 html2canvas（`evaluate_js` 注入页面内渲染 canvas 导出 PNG）。
+
+## 四个 UI 工具的分工与边界（防误用）
+
+| 工具 | 是否启动渲染 | 职责 | 何时用 |
+|---|---|---|---|
+| `ui_audit.py` | 否（只抓 HTML 与外部 CSS，不执行 JS） | 设计反模式审计（禁令清单） | 无 GUI / 全量页面扫描 / 快速风格检查 |
+| `ui_headless_verify.py` | 否（结构验证） | HTML 结构完整性 | 无 GUI 环境 |
+| `ui_window_verify.py` | 是（pywebview 原生窗口） | 渲染后机器质检：DOM 断言 + 可选截图 | 有窗口会话，界面交付的默认机器手段；`--no-shot` 为无头冒烟 |
+| `ui_automate.py` | 是（pywebview 原生窗口） | 交互自动化：点击/输入/导航/断言 | 有窗口会话，验证按钮/表单/状态切换 |
+
+边界：`ui_audit.py` 与原生窗口质检**功能不重合、可并列执行**，不构成先后步骤；headless 通过不等于界面没问题。运行时由 JS 动态写入的样式/交互不在 headless 审计范围内，此类项目以原生窗口质检为准。重叠检测、对比度、容器溢出三项在原生窗口脚本内做渲染后断言（判据本身属 Web 页面通用规则）。
+
+## 能力探针（升级回归）
+
+`scripts/pywebview_capability_probe.py`：仅依赖 `webview`（测试页用标准库 `http.server`），真实开窗验证 DOM API、drag-region、`load_css`、`window.state` 双向同步与变更订阅共 16 项断言，退出码 0 当且仅当全过。用于升级 pywebview 或更换运行环境后的能力核验，不是日常交付必跑门禁。

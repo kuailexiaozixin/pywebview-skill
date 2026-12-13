@@ -1,0 +1,196 @@
+﻿{
+  "_comment": "pywebview 技能上游锁定清单。pywebview/、pywebview-react-boilerplate/ 与 examples/ 下各子目录为上游快照（禁止手改），scripts/sync_upstream.py 依据本文件检测并整体替换；exclude 列表在同步替换前剔除无用文件，不影响 pywebview 运行功能代码。SKILL.md / references/ 为自研编排文件，绝不随上游替换。例外：examples/PPX/ 为手工策展摘录（上游 pangao1990/PPX 内嵌恶意 dropper，仅取干净 ppx_py 框架包），不在此清单登记、不随 sync_upstream.py 同步。",
+  "exclude": {
+    "pywebview-core": {
+      "mandatory": [
+        ".git/",
+        ".github/",
+        "docs/.vuepress/",
+        "docs/package.json",
+        "docs/package-lock.json",
+        "docs/CHANGELOG.md",
+        "assets/",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "CONTRIBUTING.md",
+        "SECURITY.md",
+        ".editorconfig",
+        ".pre-commit-config.yaml",
+        ".gitignore",
+        "LICENSE",
+        "MANIFEST.in"
+      ],
+      "media": [
+        "examples/assets/video.mp4",
+        "examples/assets/video.webm",
+        "examples/todos/assets/logo.jpg",
+        "docs/blog/pywebview3.png"
+      ],
+      "_note": "测试套件保留（84+ 文件展示全部 API 用法）；仅剔除 VCS/CI/文档构建/品牌素材"
+    },
+    "pywebview-react-boilerplate": {
+      "mandatory": [
+        ".git/",
+        "package-lock.json",
+        ".python-version",
+        ".gitignore",
+        "LICENSE"
+      ],
+      "media": [
+        "src/assets/",
+        "src/components/Header/logo.png"
+      ]
+    },
+    "stellarhub": {
+      "mandatory": [
+        ".git/",
+        ".github/",
+        "__pycache__/",
+        ".gitignore",
+        "LICENSE",
+        "PRIVACY.md"
+      ],
+      "_note": "应用可运行完整；测试保留（学习价值）；剔除 VCS/CI/缓存/治理文件"
+    },
+    "watermark-remover-ai": {
+      "mandatory": [
+        ".git/",
+        ".github/",
+        "__pycache__/",
+        ".gitignore",
+        "LICENSE",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "THIRD_PARTY_NOTICES.md"
+      ],
+      "media": [
+        "assets/clip-pre.mp4",
+        "assets/clip-after.mp4",
+        "assets/screenshot-preview.png"
+      ],
+      "_note": "应用可运行完整；测试保留；剔除 VCS/CI/缓存/治理文件/README 演示视频（8.8MB）"
+    },
+    "autorewarder": {
+      "mandatory": [
+        ".git/",
+        ".github/",
+        "__pycache__/",
+        ".gitignore",
+        "LICENSE",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md"
+      ],
+      "media": [
+        "assets/screenshots/"
+      ],
+      "_note": "应用可运行完整；测试保留；剔除 VCS/CI/缓存/治理文件/README 营销截图（74MB）"
+    },
+    "KLinePlayground": {
+      "mandatory": [
+        ".git/",
+        ".github/",
+        ".idea/",
+        "__pycache__/",
+        ".gitignore",
+        "LICENSE"
+      ],
+      "media": [
+        "9fcb0d95ea984f63f1f6ffa5ff7cfe66.jpg",
+        "d0b245270a2116567dfd0a8d3fa0d633.jpg"
+      ],
+      "_note": "保留 installer_source/（WebView2 运行时安装器 + setup.py 分发链，本示例核心价值）、backend/、webview_app/、frontend/、各 .spec；剔除 IDE 缓存与散落截图"
+    },
+    "littodoo": {
+      "mandatory": [
+        ".git/",
+        ".github/",
+        "__pycache__/",
+        ".gitignore",
+        "LICENSE"
+      ],
+      "media": [
+        "windows/Littodoo.exe",
+        "assets/screenshot-list.png",
+        "assets/screenshot-map.png"
+      ],
+      "_note": "双平台：mac/ 为原生 Swift，windows/ 为 pywebview 分支（含 C# 原生 helper WindowsNative.dll 支撑 pin/drag）；剔除预构建 exe 与 README 截图，保留完整源码与打包脚本"
+    },
+    "pywebview-mcp": {
+      "mandatory": [
+        ".git/",
+        ".gitignore",
+        "uv.lock"
+      ],
+      "_note": "Playwright 式 MCP 服务器（驱动/截图运行中窗口的外部验证工具，非 pywebview 使用示例）：保留 launch/CDP/桥 三件套 + tests + 自带 skills/ 文档 + examples/；剔除 VCS 与生成 lockfile"
+    }
+  },
+  "sources": [
+    {
+      "id": "pywebview-core",
+      "local_dir": "pywebview",
+      "repo": "r0x0r/pywebview",
+      "ref": "master",
+      "pinned_sha": "696dfe67edc7fa597ff5c7758b14e6dc461e5c9e",
+      "last_synced": "2026-11-26"
+    },
+    {
+      "id": "pywebview-react-boilerplate",
+      "local_dir": "examples/pywebview-react-boilerplate",
+      "repo": "r0x0r/pywebview-react-boilerplate",
+      "ref": "master",
+      "pinned_sha": "355d5598ab18ad462e003c63379ed16fb25955e9",
+      "last_synced": "2026-11-26"
+    },
+    {
+      "id": "stellarhub",
+      "local_dir": "examples/StellarHub",
+      "repo": "estebanarosemena/StellarHub",
+      "ref": "main",
+      "pinned_sha": "4ca400d48539b22f409ce09f5e37a0b432d61d5a",
+      "last_synced": "2026-11-26"
+    },
+    {
+      "id": "watermark-remover-ai",
+      "local_dir": "examples/WatermarkRemover-AI",
+      "repo": "D-Ogi/WatermarkRemover-AI",
+      "ref": "main",
+      "pinned_sha": "127108a5bff1b880ad34ba26ac8b60710b69bb3b",
+      "last_synced": "2026-11-26"
+    },
+    {
+      "id": "autorewarder",
+      "local_dir": "examples/AutoRewarder",
+      "repo": "safarsin/AutoRewarder",
+      "ref": "main",
+      "pinned_sha": "ffbe0fe0b4196911318c53bf37b4c9739031f4e6",
+      "last_synced": "2026-11-26"
+    },
+    {
+      "id": "KLinePlayground",
+      "local_dir": "examples/KLinePlayground",
+      "repo": "fat7/KLinePlayground",
+      "ref": "master",
+      "pinned_sha": "6b2166d4be2033025b7f50fa18d4eda8603e16ec",
+      "last_synced": "2026-11-26",
+      "snapshot_sha256": "6df4cc4c45323ca31f930cccfffbba6460a0bf658e163bc4bca921752b90ba39"
+    },
+    {
+      "id": "littodoo",
+      "local_dir": "examples/littodoo",
+      "repo": "Elishguo/littodoo",
+      "ref": "main",
+      "pinned_sha": "bcd646a93a7ab496321379793caf45eac7449f2d",
+      "last_synced": "2026-11-26",
+      "snapshot_sha256": "f53cf583722553983997ae5086715c1ae5fb9db237f46ba806c95cc753f06ac8"
+    },
+    {
+      "id": "pywebview-mcp",
+      "local_dir": "examples/pywebview-mcp",
+      "repo": "com55/pywebview-mcp",
+      "ref": "master",
+      "pinned_sha": "0da11a2671da04c4b48e1d8c2c87d6344b63d893",
+      "last_synced": "2026-11-29",
+      "snapshot_sha256": "a460bd0fb3a1a7c6de940871a7907664c7572abc457c0f1d212d6271f67f55f7"
+    }
+  ]
+}

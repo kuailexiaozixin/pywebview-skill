@@ -1,0 +1,181 @@
+# 01 窗口创建与生命周期
+
+> 只记上游 `pywebview/docs/` 未覆盖的判断与陷阱；完整参数签名以 `pywebview/docs/api/README.md` 的 `webview.create_window` / `webview.start` / `Window events` 为准，本文件不重复抄录。
+> 本地实证时点：pywebview 6.2.1，`D:\Python` 3.13.18；升级后用 `scripts/pywebview_capability_probe.py` 复核。
+
+## 建窗与启动顺序（上游未强调的错误形态）
+
+窗口必须在 `webview.start()` 之前创建。`start()` 入口先检查 `webview.windows` 是否非空，为空直接抛 `WebViewException: You must create a window first before calling this function.`。`start(func, args)` 的第一个位置参 `func` 是主线程并发逻辑（典型如启动本地服务），不是建窗入口。正确顺序：先 `create_window(...)`（可多个），再 `start()`（或 `start(func, (arg,))`——`args` 必须是可迭代对象，详见 06 文档）。
+
+## `gui` 取值：跨平台不要硬编码
+
+| 取值 | 适用 | 说明 |
+|---|---|---|
+| `None`（推荐） | 全部平台 | 信任官方默认链：Windows=WinForms/WebView2、macOS=cocoa、Linux=gtk。三端共用同一份业务代码 |
+| `'edgechromium'` / `'mshtml'` | 仅 Windows | 旧 Windows-only 写法会锁死多端，确需指定时只在 Windows 分支使用 |
+| `'cocoa'` / `'qt'` | 仅 macOS | 同上 |
+| `'gtk'` / `'qt'` | 仅 Linux | 同上 |
+| `'cef'` | Python ≤3.9 | 新版本不可选 |
+
+## 运行时窗口控制要点
+
+`title` / `on_top` 可直接赋值；`resize(width, height, fix_point=FixPoint.NORTH|FixPoint.WEST)` 的 `fix_point` 控制缩放时固定的角/边，可位运算组合（默认 NORTH|WEST 即左上角固定、向右下生长）。实证（6.2.1 签名）：`Window.resize(self, width: int, height: int, fix_point: FixPoint = NORTH|WEST)`，`FixPoint` 成员为 NORTH/WEST/EAST/SOUTH。`get_current_url()`、`run_js(script)`、`set_title(title)` 均有实证签名，完整清单见上游 api 文档，本文件只登记签名易错的一条：`run_js` 是同步返回值，`evaluate_js` 的回调式见 02 文档。
+
+### 原生窗口句柄 `window.native`（已实证 6.2.1）
+
+> **适用场景**：需要访问平台原生窗口对象进行深度定制（如 Windows DPI 感知、macOS NSWindow 行为调整、Linux GTK 信号连接）。
+
+`window.native` 返回当前平台的原生窗口对象。**仅在 `before_show` 事件后可用**（建窗早期无句柄）：
+
+| 平台 | `window.native` 类型 | `window.native.webview` 类型 |
+|------|---------------------|-----------------------------|
+| Windows | `System.Windows.Forms.Form` | WebView2 COM 对象 |
+| macOS | `AppKit.NSWindow` | `WebKit.WKWebView` |
+| Linux (GTK) | `Gtk.ApplicationWindow` | `WebKit2.WebView` |
+| Linux (QT) | `QMainWindow` | `QWebEngineView` |
+
+```python
+window = webview.create_window('App', url)
+
+def on_before_show():
+    # 此时 window.native 已可用
+    native = window.native
+    # Windows 示例：设置 DPI 感知
+    # native 是 System.Windows.Forms.Form 实例
+    # macOS 示例：native 是 NSWindow，可调 native.setStyleMask_()
+
+window.events.before_show += on_before_show
+webview.start()
+```
+
+> ⚠️ `window.native` 在 `before_show` **之前**访问会返回 `None` 或抛异常。始终在 `before_show` / `shown` / `loaded` 等事件回调中使用。
+> `window.native.webview` 返回 WebView 引擎对象，可用于更深层的引擎级操作（如 WebView2 的 CoreWebView2 接口）。
+
+---
+
+## 事件：必须用窗口实例查，不能用类查
+
+`initialized` / `before_load` / `before_show` / `request_sent` / `response_received` 都是 `Window.__init__` 里动态挂载的**实例属性**（`self.events.initialized = Event(self, True)` 等，`window.py` 源码可核）。类级 `hasattr(Window, "events")` 为假阴性——用「类级 hasattr / dir(EventContainer)」检查会误判不存在。本机 6.2.1 实证：类上无 `events`，实例上事件齐全且真实触发。完整事件清单与回调签名以上游 api 文档 `Window events` 为准；上游未强调的是：`initialized` 回调返回假值或抛异常可中止建窗，`request_sent` 的请求对象可改写请求头。
+
+```python
+window = webview.create_window('App', url)
+
+window.events.before_load += lambda: print('页面即将加载（可拦截）')
+window.events.loaded += lambda: print('页面加载完成')
+window.events.before_show += lambda: print('窗口即将显示')
+window.events.initialized += lambda gui: print('窗口已初始化, 后端=', gui)  # gui 为渲染后端；回调返回假值/抛异常可中止建窗
+window.events.shown += lambda: print('窗口已显示')
+window.events.closing += lambda: print('窗口正在关闭...')
+window.events.closed += lambda: print('窗口已关闭')
+window.events.resized += lambda: print('窗口大小已变')
+window.events.moved += lambda: print('窗口位置已变')
+window.events.minimized += lambda: print('窗口已最小化')
+window.events.maximized += lambda: print('窗口已最大化')
+window.events.restored += lambda: print('窗口已还原')
+
+# 网络请求级事件（实证 6.2.1：window.py 以实例动态赋值创建，edgechromium 后端有完整实现）
+# ⚠ 注意：这两个事件是 Window.__init__ 里动态挂载的实例属性（self.events.request_sent = Event(self)），
+#   用「类级 hasattr / dir(EventContainer)」检查会得到不存在的假象——必须用实例检查或读 window.py 源码。
+window.events.request_sent += lambda w, req: print('请求发出:', req.url)        # 可改 req.headers 注入自定义请求头
+window.events.response_received += lambda w, resp: print('收到响应:', resp.url)
+```
+
+---
+
+## 多窗口与活跃窗口
+
+```python
+window1 = webview.create_window('窗口一', 'http://127.0.0.1:5001')
+window2 = webview.create_window('窗口二', 'http://127.0.0.1:5001')
+webview.start()
+```
+
+> 上例只演示"开两个窗口"，未涉及窗口间如何共享状态或互相通知。注意 `create_window()` **返回 `Window` 对象**（见上方 `window.title = ...` / `window.evaluate_js(...)` 等用法），这是实现窗口协作的关键。
+
+#### 多窗口状态共享 / 窗口间通信
+
+pywebview 没有内置的"窗口间消息总线"，靠以下两种机制实现（均基于本文件已列出的 API）：
+
+**方案 A：共享 Python 状态对象（推荐，最简单）**
+把同一个 Python 对象通过 `js_api` 注入每个窗口；任意窗口的 JS 调用 `js_api` 方法时，操作的是同一份内存，从而自然共享状态。
+```python
+class SharedState:
+    def __init__(self):
+        self.windows = []            # 收集各窗口的 Window 句柄
+    def push_to(self, target, msg): # 经 registry 向指定窗口发指令
+        for w in self.windows:
+            if w.title == target:
+                w.evaluate_js(f"window.onMessage({msg!r})")
+
+shared = SharedState()
+w1 = webview.create_window('主窗口', url, js_api=shared)
+w2 = webview.create_window('详情',  url, js_api=shared)
+shared.windows = [w1, w2]            # create_window 返回后即可收集句柄
+webview.start()
+```
+
+**方案 B：窗口句柄注册表 + `evaluate_js` 定向推送**
+维护一个 `title → Window` 映射，需要联动时调用目标窗口的 `evaluate_js(...)` 注入 JS（刷新、跳转、弹提示等）。`evaluate_js` 的返回值 / 回调（见本文件 §js_api 桥接）可把结果回传 Python。
+
+> 注意：多窗口在 `webview.start()` 下标记为"⚠️ 不稳定"（见上方能力矩阵）。跨窗口强一致状态建议收敛到后端（后端框架的共享 session / DB），前端只做展示与触发，避免多窗口各自持状态导致不一致。
+
+#### 活跃窗口查询与全局窗口列表
+
+```python
+# 获取当前活跃（聚焦）的窗口实例
+active = webview.active_window()     # 返回 Window 实例或 None（无窗口时）
+
+# 获取所有已创建的窗口列表
+all_windows = webview.windows        # 返回 list[Window]，在 start() 前后均可用
+
+# 场景：从托盘唤醒时找到已有窗口而非新建
+def on_tray_show():
+    if webview.windows:
+        w = webview.active_window() or webview.windows[0]
+        w.show()
+        w.restore()
+    else:
+        # 所有窗口已关闭，新建
+        webview.create_window('App', url)
+```
+
+> `webview.windows` 是模块级属性（不是函数），返回当前所有 `create_window()` 创建的窗口实例列表。`webview.active_window()` 返回当前聚焦的窗口（无聚焦窗口时返回 `None`）。两者均在 `webview.start()` 之前也可用（已创建但尚未启动时 `windows` 非空、`active_window()` 返回最后创建的窗口）。
+
+---
+
+
+## 调试模式
+
+```python
+# 开发阶段：启用调试工具（F12 打开 DevTools）
+# ⚠️ debug 是 webview.start() 的参数，不是 create_window() 的（6.2.1 实测签名核对；
+#   上游 api/README.md 的 create_window 签名表中确无 debug 一项）
+webview.create_window('App', url)
+webview.start(debug=True)
+
+# 常规源代码桌面启动时保持 debug=False
+```
+
+---
+
+## Windows WebView2 Runtime（源代码运行）
+
+Windows pywebview 通常使用 Edge WebView2。项目启动器检查常见安装位置并在缺失时提示用户安装，不要在启动时静默安装运行时。安装说明见 Microsoft 官方页面：<https://developer.microsoft.com/en-us/microsoft-edge/webview2/>。
+
+## 版本差异（5.x → 6.x）
+
+| API / 行为 | 5.x | 6.x |
+|---|---|---|
+| `create_window` 基础窗口 | 支持 | 支持 |
+| `start(debug=True)` DevTools | 需手动配置 | 默认支持 |
+| 系统托盘 | 不支持 | 不支持（须第三方 `pystray`，见 04） |
+| Cookie 管理 | 不直接支持 | `window.get_cookies()`（无参，见 04） |
+| `start(private_mode=)` | 不支持 | 支持 |
+| `start(storage_path=)` | 不支持 | v6.1+ 支持 |
+| `easy_drag` | 不支持 | v6.3+（以实测探针为准） |
+
+新项目使用 6.x；依赖声明保持 `pywebview>=5.0`。先决条件核验：`importlib.metadata.version("pywebview")`（模块本身无 `__version__` 属性，读它报 AttributeError）。
+
+## 冻结构建（不在本技能范围）
+
+本技能不维护冻结运行时与构建：冻结入口、构建 hooks、平台 hidden imports、`sys._MEIPASS` 资源路径、`sys.frozen` 分支、安装程序与子进程模式均不在本文范围。

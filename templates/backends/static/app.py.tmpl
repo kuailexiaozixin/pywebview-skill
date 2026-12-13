@@ -1,0 +1,21 @@
+"""app.py — 静态页 + js_api 业务逻辑（专属路线模板，见 templates/backends/README.md）
+
+MODE 约定：static（无 HTTP 服务）。main.py 直接按 WINDOW 打开窗口：
+index.html 由 bootstrap 放到 static/index.html；入口文件优先、html= 兜底。
+改写 Api 类即完成前后端契约（方法名即 JS 可调接口，见 SOP 阶段 3）。"""
+from pathlib import Path
+
+MODE = "static"
+
+_HERE = Path(__file__).resolve().parent
+_INDEX = _HERE / "static" / "index.html"
+
+class Api:
+    """唯一通信通道：Python 侧只传这一个类给 js_api=。"""
+    def ping(self):
+        return "pong"
+
+WINDOW = {
+    "url": str(_INDEX),
+    "js_api": Api(),
+}

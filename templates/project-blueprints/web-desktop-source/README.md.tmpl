@@ -1,0 +1,41 @@
+# {{APP_NAME}}
+
+{{BACKEND_LABEL}} + pywebview 桌面应用，以 Python 源代码运行（浏览器由原生窗口承载）。后端模板只认 MODE 约定（见 templates/backends/README.md），更换后端不改 main.py。
+
+## 使用
+
+1. 安装 Python 3.11 或更高版本，并在安装时启用 PATH。
+2. 双击 `启动.bat`。首次启动会在项目目录创建 `.venv`、安装 `requirements.txt` 中缺少的依赖，然后打开原生窗口。
+3. 关闭窗口或按 `Ctrl+C` 退出。
+
+Windows 桌面窗口需要 Microsoft Edge WebView2 Runtime（Windows 10/11 通常已内置）。
+需要仅运行 HTTP 服务时：`启动.bat server`。
+
+## 开发
+
+- `src/app.py`：{{BACKEND_APP_DESC}}（MODE 约定与形态见 templates/backends/README.md）。
+- `src/main.py`：通用源代码运行入口（asgi→uvicorn、wsgi→wsgiref、static→本地窗口），并打开 pywebview 窗口。
+- `src/dev_main.py`：可选的开发服务器（浏览器预览；static 模式无服务），由 `bootstrap_project.ps1 -DevMode` 生成。
+- `launcher.py` + `launcher.json`：一键启动决策层，依赖装进项目 `.venv`。
+- `requirements.txt`：启动器检查并安装的运行时依赖。
+- `pyproject.toml`：Python 3.11+ 项目元数据和开发工具配置。
+
+数据写入项目 `data/`，服务绑定 `127.0.0.1`。
+
+## 目录结构
+
+```text
+{{APP_NAME}}/
+├── 启动.bat
+├── launcher.py
+├── launcher.json
+├── requirements.txt
+├── pyproject.toml
+├── .env.example
+├── .gitignore
+├── data/
+└── src/
+    ├── main.py
+    ├── app.py
+    └── dev_main.py     # 可选
+```
