@@ -1,7 +1,7 @@
 """app.py — FastAPI 业务逻辑（专属路线模板，见 templates/backends/README.md）
 
 MODE 约定：asgi（app 为 ASGI 对象，main.py 用 uvicorn 承载）。
-FastAPI 的 app / 路由与 FastHTML 的 rt 模式不同，但对通用 main.py 而言
+FastAPI 的 app / 路由与组件式框架的标记模式不同，但对通用 main.py 而言
 只是一个 ASGI 对象——替换本文件即可切换后端。"""
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, JSONResponse

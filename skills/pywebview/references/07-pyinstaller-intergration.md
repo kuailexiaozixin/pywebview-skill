@@ -21,7 +21,6 @@ pywebview 自带 PyInstaller hook，只收集 `webview/lib`、`webview/js` 等�
 --hidden-import clr
 --hidden-import webview.platforms.winforms
 --hidden-import webview.platforms.edgechromium
---collect-all fasthtml        # FastHTML 应用时
 ```
 
 macOS / Linux 后端分别为 `webview.platforms.cocoa`（+pyobjc）、`webview.platforms.gtk`（+gi）。项目特有的懒加载模块写进项目 `src/pyinstaller_hidden_imports.txt`，不把专有模块硬编码进通用构建驱动。

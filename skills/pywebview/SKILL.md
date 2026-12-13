@@ -116,7 +116,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 - js_api vs REST：默认 js_api；纯前后端分离才走 REST（KLine）。
 - widget 型：`frameless + on_top + background_color`（littodoo）。
-- 拉起骨架：`scripts/bootstrap_project.ps1 -ProjectDir <dir> -AppName <name> -Backend <fasthtml|fastapi|flask|static>`（缺省 fasthtml，与改造前一致；四后端走同一套通用 `main.py`/`dev_main.py`，差异只在 `templates/backends/<name>/` 的专属 `app.py` 模板，契约见该目录 README）。static 无 HTTP 服务的窗口走 `WINDOW` 字典 + js_api；四后端共用同一条 MODE 约定（asgi/wsgi/static，见 `templates/backends/README.md`，通用 main.py 不感知框架名）
+- 拉起骨架：`scripts/bootstrap_project.ps1 -ProjectDir <dir> -AppName <name> -Backend <fastapi|flask|static>`（缺省 fastapi；各后端走同一套通用 `main.py`/`dev_main.py`，差异只在 `templates/backends/<name>/` 的专属 `app.py` 模板，契约见该目录 README）。static 无 HTTP 服务的窗口走 `WINDOW` 字典 + js_api；各后端共用同一条 MODE 约定（asgi/wsgi/static，见 `templates/backends/README.md`，通用 main.py 不感知框架名）
 
 ### 阶段 3 · 最小可运行 + js_api Controller
 
@@ -195,7 +195,7 @@ webview.start()
 - **把 WebView2 运行时也随包分发**（KLine `installer_source/`）
 - **许可证合规**：引入 AGPL 项目（如 PPX）注意强 copyleft
 - **PyInstaller 打包集成（pywebview 专属：后端 hidden-import / WebView2 / pythonnet / 冻结态路径 / sidecar / 窗口质检）见 `references/07-pyinstaller-intergration.md`**；通用打包原理与 Inno Setup 安装包制作按 [PyInstaller 官方文档](https://pyinstaller.org/en/stable/) 与 [Inno Setup 官方文档](https://jrsoftware.org/ishelp/) 取舍。
-- 原生窗口深参考（只记上游 `pywebview/docs/` 缺失项）：`references/01-window-and-lifecycle.md`（建窗/gui 取值/事件实例性/多窗口）、`02-js-python-bridge.md`（就绪时序/state 竞态/订阅/令牌禁令）、`03-dom-and-styling.md`（DOM/settings 默认值/外链实现/日志默认/透明互斥）、`04-native-interaction.md`（对话框菜单拖放下载 Cookie 托盘的勘误与语义）、`05-server-window-integration.md`（FastHTML 形态启动顺序与联调表）、`06-window-qa-tooling.md`（质检工具分工/截图边界/探针）
+- 原生窗口深参考（只记上游 `pywebview/docs/` 缺失项）：`references/01-window-and-lifecycle.md`（建窗/gui 取值/事件实例性/多窗口）、`02-js-python-bridge.md`（就绪时序/state 竞态/订阅/令牌禁令）、`03-dom-and-styling.md`（DOM/settings 默认值/外链实现/日志默认/透明互斥）、`04-native-interaction.md`（对话框菜单拖放下载 Cookie 托盘的勘误与语义）、`05-server-window-integration.md`（自有框架服务启动顺序、就绪等待、端口竞争与联调表）、`06-window-qa-tooling.md`（质检工具分工/截图边界/探针）
 
 ### 阶段 11 · 调试与排障
 

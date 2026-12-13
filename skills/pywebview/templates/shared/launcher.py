@@ -22,7 +22,7 @@
   * isolated_venv / bundled_venv（非空）：在**项目目录之外**（默认
     `%LOCALAPPDATA%/pywebview/venvs/`，可用环境变量 `FD_VENV_HOME` 改）建
     `--system-site-packages` 环境并 re-exec 进去。
-      - isolated_venv（conflict）：版本互斥示例（如 fasthtml<0.14.0 vs 全局 0.14.9），
+      - isolated_venv（conflict）：版本互斥示例（如 某依赖版本上界 vs 全局已装新版），
         装进去的包遮蔽全局同名包，全局原版一个字节不动；示例目录不留 .venv。
       - bundled_venv（bundled）：无版本互斥、仅依赖体积大/可选（如 LLM SDK），
         继承全局、只补装重型包，全局依旧不被污染。这是*显式声明的重型依赖收纳处*，
@@ -52,7 +52,7 @@ TAG = "[launcher]"
 
 # launcher.json 字段默认值（examples 行为）。真实项目经 bootstrap 生成时会覆盖。
 _DEFAULTS = {
-    "app_name": "FastHTML Desktop App",
+    "app_name": "Desktop App",
     "entry": None,            # None = 自动探测 src/main.py -> main.py
     "use_venv": False,        # 真实项目用 true（建 .venv）
     "isolated_venv": "",      # 非空 = 版本互斥示例：目录外隔离环境并 re-exec
@@ -93,7 +93,6 @@ PIP_INDEX = CFG["pip_index"]
 
 # 分发名 -> import 名（仅在 importlib.metadata 查不到时兜底）
 _DIST2MOD = {
-    "python-fasthtml": "fasthtml",
     "pywebview": "webview",
     "python-dotenv": "dotenv",
     "pillow": "PIL",
@@ -423,7 +422,7 @@ def ensure_external_venv(tee: Tee, install: bool = True, name: str | None = None
     `name`/`mode` 缺省时取 isolated_venv（版本互斥）或 bundled_venv（重型可选依赖）。
     两种档位共用同一套机制（都落在 %LOCALAPPDATA%/pywebview/venvs/<名字>，
     都是 --system-site-packages），区别仅在于*意图*：
-      * conflict（isolated_venv）：上游版本与全局互斥（如 fasthtml<0.14.0 vs 0.14.9），
+      * conflict（isolated_venv）：上游版本与全局互斥（如 某依赖版本上界 vs 全局已装新版），
         装进去的包会**遮蔽**全局同名包，全局原版一个字节不动。
       * bundled（bundled_venv）：无版本互斥，仅依赖体积大/可选（如 LLM SDK），不想灌全局；
         继承全局、只补装重型包，全局依旧不被污染。
@@ -579,7 +578,7 @@ def start_side_processes(tee: Tee) -> None:
     """启动 side_processes 声明的伴随子进程（如外部服务 `langgraph dev`）并等待端口就绪；
     进程退出时由 atexit + 信号自动回收，无需示例自己手搓 subprocess。
 
-    语义：把"多进程 / 外部服务"示例（如 #01 FastHTML UI + langgraph dev）的监管收归统一壳，
+    语义：把"多进程 / 外部服务"示例（如多进程示例应用）的监管收归统一壳，
     桌面入口（desktop.py）只需打开窗口，不必再 `subprocess.Popen` 拉服务、再自己清理。
     每个 spec：{"cmd":[...], "cwd":"."（默认 HERE）, "wait_port":int, "wait_timeout":30}。
     """

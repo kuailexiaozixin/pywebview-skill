@@ -7,7 +7,6 @@
 
 | 子目录 | MODE | `app` 形态 | 承载方式 | 依赖增量（{{BACKEND_DEPS}}） |
 |---|---|---|---|---|
-| `fasthtml/` | asgi | FastHTML `fast_app` 的 ASGI 对象 | uvicorn | `python-fasthtml>=0.6.0` |
 | `fastapi/` | asgi | `FastAPI()` ASGI 对象 | uvicorn | `fastapi>=0.100` |
 | `flask/` | wsgi | Flask `app`（WSGI 可调用） | wsgiref 线程服务 | `flask>=3.0` |
 | `static/` | static | 导出 `WINDOW` 字典（无 app） | 无服务，本地文件 + js_api | 无 |
@@ -20,8 +19,8 @@
 
 ## 选择方式
 
-`scripts/bootstrap_project.ps1 -Backend <fasthtml|fastapi|flask|static>`
-（缺省 `fasthtml`，与改造前行为一致）。bootstrap 按所选后端把本目录的
+`scripts/bootstrap_project.ps1 -Backend <fastapi|flask|static>`
+（缺省 `fastapi`）。bootstrap 按所选后端把本目录的
 `app.py.tmpl`（static 另含 `static/index.html.tmpl`）拷进生成项目，
 并把 `{{BACKEND_DEPS}}` / `{{BACKEND_LABEL}}` 注入 requirements 与 pyproject/readme。
 

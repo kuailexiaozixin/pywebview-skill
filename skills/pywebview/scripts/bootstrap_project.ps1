@@ -1,6 +1,6 @@
 ﻿# bootstrap_project.ps1 — 初始化 pywebview 桌面项目骨架
 # 生成 web-desktop-source 蓝图（通用主模板 + 可选后端专属模板，见 templates/backends/README.md）
-# 用法：bootstrap_project.ps1 -ProjectDir <dir> -AppName <name> [-Backend fasthtml|fastapi|flask|static] [-DevMode] [-PackageName <pkg>]
+# 用法：bootstrap_project.ps1 -ProjectDir <dir> -AppName <name> [-Backend fastapi|flask|static] [-DevMode] [-PackageName <pkg>]
 # UTF-8 with BOM + CRLF
 
 param(
@@ -11,8 +11,8 @@ param(
     [string]$BlueprintDir = "",
     [switch]$DevMode,
     [string]$PackageName = "",
-    [ValidateSet("fasthtml","fastapi","flask","static")]
-    [string]$Backend = "fasthtml"
+    [ValidateSet("fastapi","flask","static")]
+    [string]$Backend = "fastapi"
 )
 
 $ErrorActionPreference = "Stop"
@@ -75,7 +75,6 @@ Write-File (Join-Path $dataDir ".gitkeep") ""
 $BackendDir = Join-Path $scriptDir "..\templates\backends\$Backend"
 if (-not (Test-Path $BackendDir)) { throw "缺少后端模板目录：$BackendDir" }
 $BackendMeta = @{
-    fasthtml = @{ Label = "FastHTML"; Deps = "python-fasthtml>=0.6.0`n"; AppDesc = "FastHTML 页面、路由和业务入口（ASGI）" }
     fastapi  = @{ Label = "FastAPI";  Deps = "fastapi>=0.100`n";       AppDesc = "FastAPI 路由和业务入口（ASGI）" }
     flask    = @{ Label = "Flask";    Deps = "flask>=3.0`n";          AppDesc = "Flask 路由和业务入口（WSGI）" }
     static   = @{ Label = "静态页 + js_api"; Deps = "";                AppDesc = "静态页入口 + Api 类（static，导出 WINDOW 字典）" }

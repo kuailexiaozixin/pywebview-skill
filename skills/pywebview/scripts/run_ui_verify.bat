@@ -8,7 +8,7 @@ REM        全程 PyWebView 原生能力，不依赖 Chrome / 额外浏览器 / 
 REM
 REM  前提：
 REM   1) 本机已安装 Python 且能 import webview（pywebview）。
-REM   2) 目标 FastHTML 应用已在运行，并能通过下面的地址访问。
+REM   2) 目标本地 Web 应用已在运行，并能通过下面的地址访问。
 REM
 REM  用法（二选一）：
 REM   A) 双击本文件（用默认地址 http://127.0.0.1:5001）

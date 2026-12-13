@@ -5,7 +5,7 @@ templates/backends/README.md 的「契约」一节）：
   MODE="asgi"   ：app 为 ASGI 对象 → uvicorn 服务 + 原生窗口
   MODE="wsgi"   ：app 为 WSGI 可调用对象 → wsgiref 线程服务 + 原生窗口
   MODE="static" ：无 HTTP 服务，app 导出 WINDOW 字典（url/html/js_api）
-与后端框架无关：FastHTML / FastAPI / Starlette / Flask / 静态页均适用。
+与后端框架无关：FastAPI / Starlette / Flask / 静态页均适用。
 wxui-less 分叉：SERVER_ONLY=1 只在 asgi/wsgi 模式有效（直接运行服务）；
 static 模式无服务时以本地文件窗口或无头探针冒烟（见阶段 9）。
 功能特性：

@@ -159,7 +159,7 @@ webview.start()
 做法：给充当标题栏的元素加类名 `pywebview-drag-region`（后端框架里即 `cls="pywebview-drag-region"`）：
 
 ```python
-# 后端框架侧（以 FastHTML 为例，`cls=` 为其类名参数）
+# 后端框架侧（`cls=` 为框架组件的类名参数）
 Div("My App", cls="pywebview-drag-region", style="height:32px;")
 
 # pywebview 侧
