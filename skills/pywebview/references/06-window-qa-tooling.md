@@ -26,4 +26,4 @@
 
 ## 能力探针（升级回归）
 
-`scripts/pywebview_capability_probe.py`：仅依赖 `webview`（测试页用标准库 `http.server`），真实开窗验证 DOM API、drag-region、`load_css`、`window.state` 双向同步与变更订阅共 16 项断言，退出码 0 当且仅当全过。用于升级 pywebview 或更换运行环境后的能力核验，不是日常交付必跑门禁。
+`scripts/pywebview_capability_probe.py`：仅依赖 `webview`（测试页用标准库 `http.server`），真实开窗验证 DOM API、drag-region、`load_css`、`window.state` 双向同步与变更订阅，并新增回调内求值计时、HWND/DPI、min_size 与 Region 读回断言；退出码 0 当且仅当全过。用于升级 pywebview 或更换运行环境后的能力核验，不是日常交付必跑门禁。

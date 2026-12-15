@@ -51,6 +51,41 @@ webview.start()
 > ⚠️ `window.native` 在 `before_show` **之前**访问会返回 `None` 或抛异常。始终在 `before_show` / `shown` / `loaded` 等事件回调中使用。
 > `window.native.webview` 返回 WebView 引擎对象，可用于更深层的引擎级操作（如 WebView2 的 CoreWebView2 接口）。
 
+#### 从 `window.native` 取 HWND（Win32 几何的唯一入口）
+
+1. `before_show` 之后取 `hwnd = window.native.Handle.ToInt32()`。上游**没有** `win32_hwnd` API（源码零命中），别去找不存在的方法。
+2. 所有 ctypes Win32 调用传 `ctypes.c_void_p(hwnd)`，不传裸 int；GDI 句柄的 `restype` 显式设 `c_ssize_t`（x64 下默认 `c_int` 会截断）。
+3. Win32 几何全是**物理像素**；`window.resize(w, h)` 收的是**逻辑像素**。换算：`scale = user32.GetDpiForWindow(c_void_p(hwnd)) / 96`，物理 = 逻辑 × scale。
+4. **窗口初始定位**：`create_window(x=..., y=...)` 的 `x/y` 是逻辑像素坐标。6.x 早期版本（issue #1771）曾因 DPI 缩放定位逻辑导致窗口不居中（出现在左上/随机位置），5.4 无此问题，维护者已在 master 修复。遇到不居中先确认版本，再用 `window.move(x, y)` + 屏幕工作区手动居中兜底（社区方案，标注未本机复现）。本机 6.2.1 实测窗口正常落位，与「已修复」一致。
+4. 判定统一用 `GetWindowRect`；frameless + `shadow=False` 时它与 `GetClientRect` 一致，有边框/阴影才差边框厚度（见下方读数块）。
+
+```python
+def get_hwnd(window):
+    hwnd = window.native.Handle.ToInt32()   # 6.2.1 实测：BrowserForm
+    scale = ctypes.windll.user32.GetDpiForWindow(ctypes.c_void_p(hwnd)) / 96
+    return hwnd, scale
+
+window.events.before_show += lambda: ...    # 此时才可取；回调里先存好 hwnd
+```
+
+#### Win32 几何实测读数（集中收纳，带时点）
+
+> 2026-12-15，Windows 11 / DPI 200% / pywebview 6.2.1 / WebView2；缩放比例不同读数会变，**判据看比例关系不看绝对值**。升级后用 `scripts/pywebview_capability_probe.py` 复核。
+
+| 项 | 读数 |
+|---|---|
+| `window.native` 类型 / HWND | `BrowserForm` / 可取（实测非零） |
+| `GetDpiForWindow(hwnd) / 96` | `2.0` |
+| frameless + `shadow=False` 的 `GetWindowRect` 与 `GetClientRect` | **完全一致**（均 600×320 物理） |
+| `resize(300, 160)`（默认 `min_size`） | 600×320 物理 |
+| 缺省 `min_size=(200, 100)` 下 `resize(40, 40)` | 被咬住为 400×200 物理（200×100 逻辑） |
+| 传 `min_size=(40, 40)` 后 `resize(40, 40)` | 80×80 物理（40×40 逻辑），细条形态成立 |
+| `SetWindowRgn`（600×80 物理）后 `GetWindowRgn`+`GetRgnBox` | 可见区域 600×80；窗口矩形不变 |
+| 改尺寸后 Region | **不随窗口收缩**，须重设 |
+| `SetWindowRgn` 传入坏句柄 | **仍返回 True** → 返回值不可作判据；用 `GetWindowRgn`+`GetRgnBox` 读回 |
+
+形态切换的完整工作流见 [03 DOM 与样式](03-dom-and-styling.md) 的「窗口形态与区域裁剪」。
+
 ---
 
 ## 事件：必须用窗口实例查，不能用类查
@@ -67,6 +102,8 @@ window.events.initialized += lambda gui: print('窗口已初始化, 后端=', gu
 window.events.shown += lambda: print('窗口已显示')
 window.events.closing += lambda: print('窗口正在关闭...')
 window.events.closed += lambda: print('窗口已关闭')
+# 事件名以实例为准：6.2.1 实测为 minimized/maximized/restored/resized（无 on_ 前缀）。
+# 早期 issue 曾提议改成 on_* 名，但当前版本未采用，勿照抄旧结论。
 window.events.resized += lambda: print('窗口大小已变')
 window.events.moved += lambda: print('窗口位置已变')
 window.events.minimized += lambda: print('窗口已最小化')

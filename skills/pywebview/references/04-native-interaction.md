@@ -139,44 +139,211 @@ webview.settings['ALLOW_DOWNLOADS'] = True
 
 ---
 
-## 系统托盘
+## 系统托盘：零依赖路径优先
 
-> **适用场景**：应用需要常驻后台、快速唤醒（如定时监控、消息提醒）。
-> 关闭窗口时最小化到托盘而非退出，右键托盘图标显示菜单。
-> **实现方式**：pywebview 无内置托盘，使用 `pystray` 第三方库（依赖 `Pillow` 提供图标），完整实现见下方代码。
+> **适用场景**：常驻后台、快速唤醒（定时监控、消息提醒）；关闭窗口时收进托盘而非退出。
+> pywebview 没有内置托盘（`webview.TrayIcon` 不存在、`create_window` 无 `tray` 参数），按下面顺序选路径：
 
-> ⚠️ **已修正**：pywebview **没有**内置托盘 API（`webview.TrayIcon` 不存在，`create_window` 无 `tray` 参数）。系统托盘须用第三方库 **`pystray`**（配合 `Pillow` 提供图标）实现，并以独立进程运行避免阻塞 GUI 主线程。
+1. **要零依赖 / 自绘图标动画 / 自绘菜单** → 走 `ctypes + Shell_NotifyIconW`（路径 A）。
+2. **可接受第三方依赖** → `pystray` + `Pillow`，跑在 **daemon 线程**（路径 B），不要起子进程。
+
+> ⚠️ **禁令（6.2.1 实测 + 官方定性）**：不要把 `Window` 传进 `multiprocessing.Process`。`pickle.dumps(window)` 抛 `TypeError: cannot pickle '_thread.lock' object`，Windows `spawn` 起不来；片段若再缺 `if __name__ == '__main__':` 守卫，还会复刻进程。`pystray.Icon.run()` 自带消息循环，**线程就够**，无需进程隔离。
+> **官方权威佐证（issue #1384）**：维护者明确「Window 对象因 threading events 无法序列化（cannot be serialised），这是 show stopper」。这解释了 `pickle` 报错的根因——不是配置问题，是设计上就不可跨进程传。需要非阻塞多进程架构时，参考官方 6.2 起随附的 `multiprocess` 示例（独立进程 + 消息代理），**进程间只传可序列化数据，不传 Window**。
+
+### 路径 A：ctypes + `Shell_NotifyIconW`（零依赖）
 
 ```python
+import ctypes
+import ctypes.wintypes as wt
+
+class NOTIFYICONDATAW(ctypes.Structure):
+    _fields_ = [('cbSize', wt.DWORD), ('hWnd', wt.HWND), ('uID', wt.UINT),
+                ('uFlags', wt.UINT), ('uCallbackMessage', wt.UINT), ('hIcon', wt.HICON),
+                ('szTip', wt.WCHAR * 128), ('dwState', wt.DWORD),
+                ('dwStateMask', wt.DWORD), ('szInfo', wt.WCHAR * 256),
+                ('uTimeoutOrVersion', wt.UINT), ('szInfoTitle', wt.WCHAR * 64),
+                ('dwInfoFlags', wt.DWORD), ('guidItem', ctypes.c_byte * 16),
+                ('hBalloonIcon', wt.HICON)]
+
+NIM_ADD, NIM_MODIFY, NIM_DELETE = 0, 1, 2
+NIF_MESSAGE, NIF_ICON, NIF_TIP = 1, 2, 4
+
+nid = NOTIFYICONDATAW()
+nid.cbSize = ctypes.sizeof(NOTIFYICONDATAW)
+nid.hWnd = ctypes.c_void_p(hwnd).value   # hwnd 来自 window.native.Handle.ToInt32()
+nid.uID = 77
+nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP
+nid.uCallbackMessage = 0x0800             # 自定义 WM_TRAYICON
+nid.hIcon = ctypes.windll.user32.LoadIconW(None, 32512)  # IDI_APPLICATION：系统共享图标，勿 DeleteObject
+nid.szTip = '我的应用'
+shell = ctypes.windll.shell32
+shell.Shell_NotifyIconW.argtypes = [wt.DWORD, ctypes.POINTER(NOTIFYICONDATAW)]
+shell.Shell_NotifyIconW.restype = wt.BOOL
+shell.Shell_NotifyIconW(NIM_ADD, ctypes.byref(nid))
+# 启动转圈/状态更新：改 HICON 或 szTip 后 NIM_MODIFY；退出前 NIM_DELETE
+```
+
+1. `hwnd` 只在 `before_show` 之后可取（见 [01 窗口与生命周期](01-window-and-lifecycle.md) 的原生句柄节）。
+2. 托盘回调消息要真正响应点击，需自行处理 `WM_TRAYICON`（pywebview 不代管该消息）。
+3. 退出前必须 `NIM_DELETE`，否则图标残留到下次登录。
+
+### 路径 B：`pystray` daemon 线程
+
+```python
+import threading
 import pystray
 from PIL import Image
-import multiprocessing
 
 _tray = None
 
-def on_exit(w):
-    w.destroy()
+def on_exit(window):
+    window.destroy()
     if _tray:
         _tray.stop()
 
-def run_tray(w):
+def start_tray(window):
     global _tray
     _tray = pystray.Icon(
-        'myapp',
-        Image.open('app.ico'),            # 托盘图标文件（需自备，建议 .ico/.png）
-        '我的应用',
+        'myapp', Image.open('app.ico'), '我的应用',
         pystray.Menu(
-            pystray.MenuItem('显示', w.show),
-            pystray.MenuItem('退出', lambda: on_exit(w)),
+            pystray.MenuItem('显示', window.show),          # Window 方法可直接调
+            pystray.MenuItem('退出', lambda: on_exit(window)),
         ),
     )
-    _tray.run()                            # 阻塞，直到 stop()
-
-# 托盘在独立进程运行，避免阻塞 GUI 主线程
-tray_proc = multiprocessing.Process(target=run_tray, args=(window,), daemon=True)
-tray_proc.start()
+    threading.Thread(target=_tray.run, daemon=True).start() # 线程即可；绝不用 Process 传 window
 ```
 
-> 依赖：`pip install pystray Pillow`。本节实现已验证 Windows / Edge 可用。
+1. 依赖：`pip install pystray Pillow`。
+2. `icon.stop()` 后 `join()` 确认线程退出；`closing` handler 里 `return False` 转成隐藏，别真退出（见下方原生外壳节）。
+3. 实测（6.2.1 / Windows）：两条路径的 `ADD/MODIFY/DELETE`、线程存活与 UI 可求值、无新增子进程、`stop` 后线程退出均通过。
+
+## 原生外壳：任务栏 / 唤醒 / 全局热键
+
+> 这些能力 pywebview 都不自带，按下面的判断顺序逐项补；每一步不成立就停在本步，不进下一步。
+
+1. **要不要进任务栏？** 不要 → 先设 `WS_EX_TOOLWINDOW` 并清掉 `WS_EX_APPWINDOW`；仍闪一下按钮，是已创建的按钮没摘掉，再调 `ITaskbarList::DeleteTab`——**两步都要做**。
+2. **关窗是退出还是隐藏？** 常驻后台 → `window.events.closing += handler`，`handler` 内 `return False` 取消关闭，再 `window.hide()`。
+3. **二次双击要唤起已有实例？** → 命名互斥 + 命名事件/本地端口，见 [PPX 单实例实现](../examples/PPX/README.md) 与 [StellarHub](../examples/StellarHub/README.md)，不重写。
+4. **要全局唤起键？** → `RegisterHotKey`，在**有自己的消息泵**的线程注册并轮询 `PeekMessageW`；没有消息泵的工作线程注册成功也拿不到回调。
+
+### 任务栏隐藏（6.2.1 实测，两步都验证过）
+
+```python
+import ctypes
+import ctypes.wintypes as wt
+
+GWL_EXSTYLE, WS_EX_TOOLWINDOW, WS_EX_APPWINDOW = -20, 0x00000080, 0x00040000
+
+u = ctypes.windll.user32
+u.GetWindowLongPtrW.argtypes = [wt.HWND, ctypes.c_int]
+u.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+u.SetWindowLongPtrW.argtypes = [wt.HWND, ctypes.c_int, ctypes.c_ssize_t]
+
+hwnd = ctypes.c_void_p(window.native.Handle.ToInt32())
+ex = u.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+u.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (ex | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW)
+
+# 第一步只防新增；已存在的按钮必须显式 DeleteTab
+class GUID(ctypes.Structure):
+    _fields_ = [('Data1', ctypes.c_ulong), ('Data2', ctypes.c_ushort),
+                ('Data3', ctypes.c_ushort), ('Data4', ctypes.c_ubyte * 16)]
+CLSID_TASKBAR = GUID(0x56FDF344, 0xFD6D, 0x11D0, (0x95,0x8A,0,0x60,0x97,0xC9,0xA0,0x90))
+IID_LIST = GUID(0x56FDF342, 0xFD6D, 0x11D0, (0x95,0x8A,0,0x60,0x97,0xC9,0xA0,0x90))
+ole32 = ctypes.windll.ole32
+ole32.CoInitialize(None)
+p = ctypes.c_void_p()
+ole32.CoCreateInstance(ctypes.byref(CLSID_TASKBAR), None, 1,
+                       ctypes.byref(IID_LIST), ctypes.byref(p))
+vt = ctypes.cast(p, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p)(vt[3])(p)          # HrInit
+ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, ctypes.c_void_p)(vt[5])(p, hwnd)  # DeleteTab
+ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p)(vt[2])(p)          # Release
+```
+
+> 实测 `HrInit` 与 `DeleteTab` 均返回 `0`，`WS_EX_TOOLWINDOW` 置位成功。
+
+### 全局热键（6.2.1 实测，两方案）
+
+pywebview 没有 `RegisterHotKey` 封装，须用 ctypes 自建。**先按下述顺序选型**，再照对应方案实现：
+
+1. **要不要在热键回调里直接、同步地操作窗口 UI？** 不要 → 走 **方案 A（独立线程自泵）**，默认选它：热键逻辑与 GUI 解耦、不占 UI 线程、代码独立好维护。
+2. **回调必须跑在 GUI 线程、要 hook 窗口过程？** 是 → 走 **方案 B（UI 线程 + WndProc）**，代价是要 `BeginInvoke` 回投注册 + 子类化窗口过程。
+3. 两方案都禁止在回调里做阻塞 IO；方案 A 要动 UI 时用 `window.run_js(...)` / 事件回投，**不要在回调线程里同步 `evaluate_js`**（见 [02 JS↔Python 桥接](02-js-python-bridge.md)）。
+
+#### 方案 A：独立线程 + 自泵消息（默认）
+
+```python
+WM_HOTKEY, MOD_CONTROL, MOD_ALT, VK_K = 0x0312, 0x0002, 0x0001, 0x4B
+
+def hotkey_loop(ready, fired):
+    # hWnd=NULL → 热键投递到「调用本函数的线程」队列；注册与消息泵必须在同一线程
+    ok = u.RegisterHotKey(None, 1, MOD_CONTROL | MOD_ALT, VK_K)
+    ready.set()
+    if not ok:
+        return
+    msg = wt.MSG()
+    while not fired.is_set():
+        while u.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):  # PM_REMOVE
+            if msg.message == WM_HOTKEY and msg.wParam == 1:
+                fired.set()
+            u.TranslateMessage(ctypes.byref(msg))
+            u.DispatchMessageW(ctypes.byref(msg))
+        time.sleep(0.02)
+    u.UnregisterHotKey(None, 1)
+
+threading.Thread(target=hotkey_loop, args=(ready, fired), daemon=True).start()
+```
+
+> **铁律（6.2.1 实测）**：`RegisterHotKey(None, ...)` 把热键绑到**调用线程的队列**。若在主线程注册、把泵放后台线程，按键永不触发（实测 hits=0）。注册与 `PeekMessageW` 循环必须在**同一个线程**。反例：注册成功但不泵消息时，`WM_HOTKEY` 滞留队列、回调不触发——「注册」不等于「可用」。
+
+#### 方案 B：UI 线程 + WndProc 捕获
+
+```python
+# 1) RegisterHotKey(hwnd, ...) 必须在「拥有 hwnd 的 GUI 线程」调用。
+#    pywebview 的 GUI 线程不是主线程，需用 native.BeginInvoke 把注册投回去，
+#    直接在 worker 线程调会返回 False（实测 A_register=False）。
+def register_on_ui():    return bool(u.RegisterHotKey(ctypes.c_void_p(hwnd), 101, MOD_CONTROL | MOD_ALT, VK_F9))
+
+# 2) 子类化窗口过程，捕获 WM_HOTKEY（GUI 线程自动泵消息，无需自建循环）
+from ctypes import WINFUNCTYPE
+WNDPROC = WINFUNCTYPE(ctypes.c_ssize_t, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
+def wndproc(hwnd, msg, wp, lp):
+    if msg == WM_HOTKEY and wp == 101:
+        on_hotkey()          # 已在 GUI 线程，可直接操作窗口
+    return u.CallWindowProcW(orig_wndproc, hwnd, msg, wp, lp)
+
+# 3) 退出前 UnregisterHotKey(hwnd, 101) 并恢复原 WndProc
+```
+
+> **实测细节**：方案 B 经 `BeginInvoke` 注册后成功（A_register=True），`WM_HOTKEY` 在 GUI 线程（实测线程名 `Dummy-3`）被 WndProc 捕获、UI 仍可 `evaluate_js`（返回 4）。`window.native` 与 `BeginInvoke` 见 [01 窗口与生命周期](01-window-and-lifecycle.md)。
+
+#### 两方案对比（6.2.1 实测）
+
+| 维度 | A 独立线程自泵 | B UI 线程 + WndProc |
+|---|---|---|
+| 实测回调线程 | 后台线程 `Thread-5` | GUI 线程 `Dummy-3` |
+| 注册调用 | `RegisterHotKey(None,...)`，注册与泵同线程 | `RegisterHotKey(hwnd,...)`，须 `BeginInvoke` 回投 GUI 线程 |
+| 消息泵 | 自建 `PeekMessageW` 循环 | 复用 WinForms 消息循环，无需自建 |
+| 回调能否直接操作 UI | 否，需 `run_js`/事件回投 | 是，已在 GUI 线程 |
+| 与 GUI 耦合 | 低，逻辑独立 | 高，需子类化 WndProc |
+| 代码复杂度 | 低 | 中（BeginInvoke + WndProc 子类化 + 恢复） |
+| 选型 | **默认方案** | 仅当回调必须同步操作 UI 时 |
+
+> 两方案通用：热键 ID 唯一、退出前 `UnregisterHotKey`（方案 A 用注册时的 hWnd/线程句柄，方案 B 用窗口 hwnd），避免影响同机其他实例。
+
+**端到端验收**：两方案各起一个最小应用，注入真实按键，断言回调触发计数 + UI 仍可 `evaluate_js`；再各跑一次「注册成功但不泵消息 / 不在 GUI 线程注册 hwnd 热键」的反例，确认回调不触发。本机 6.2.1 两方案与两个反例均已实测通过。
 
 ---
+
+## 交互与无障碍：套壳后和浏览器不一样的地方
+
+> **适用场景**：应用要做全局快捷键、要照顾键盘/读屏用户、或要对含 WebView 的窗口截图。这些细节不会让程序报错，但会让"在浏览器里好好的"功能进了壳就失灵。来源：Microsoft WebView2 官方 `browser-features` / `accessibility` 文档、W3C WAI。
+
+按出现顺序逐条核对；每条都是"浏览器默认有、WebView 里被关掉或改变"的形态：
+
+1. **快捷键大批被关闭**：WebView2 默认关掉 `Ctrl+L`（地址栏）、`Ctrl+T/N/W`（标签/窗口）、`Ctrl+S`、`F1`、`Ctrl+F` 等一长串浏览器快捷键，且 Edge 更新时默认键位还可能变化。对策：设 `AreBrowserAcceleratorKeysEnabled=FALSE` 固定行为，需要的快捷键用 `AcceleratorKeyPressed` 事件自建响应（这也正是 [全局热键](#全局热键6.2.1-实测两方案) 一节要自己注册的原因）。
+2. **无障碍树跨平台不一致**：辅助技术（读屏）靠 WebView 暴露的可访问性树来"看见"页面；Windows 上 WebView2 把页面 a11y 元素放在**独立窗口**、不是嵌进原生 UI 树，macOS/Linux 又各有差异。对策：关键交互别只靠视觉或纯 canvas，接受"a11y 表现需按平台实测"，无法接受时考虑原生控件承载关键流程。
+3. **合成层截图有洞**：WebView 由系统合成、不由宿主绘制，所以对整窗截图 / 毛玻璃 / 背景特效时，WebView 所在区域可能是空白或读不到像素（源码层表现为需要专门的 `CapturePage` 单独截 WebView 内容）。对策：需要截图时用专门的 WebView 截图接口，别用通用窗口截图；视觉回归测试要覆盖 WebView 区域。
+4. **键盘焦点在 WebView 与原生控件间切换**：Tab 焦点序列、快捷键冒泡规则按引擎而异，混合「原生控件 + 内嵌 WebView」界面要实测焦点往返与 Esc 关闭行为。
+
+> 判据：把应用当「原生壳 + Web 内容」两套交互系统分别测；默认浏览器里天经地义的快捷键 / 读屏 / 截图，进了 WebView 都要重新验证。

@@ -147,6 +147,15 @@ webview.start()
 >
 > ⚠️ `transparent=True` 与 `background_color` 互斥——设透明后 `background_color` 无效。
 > `transparent` 与 `vibrancy`（仅 macOS 毛玻璃）是不同效果：前者完全透明，后者是系统级毛玻璃模糊。
+> 要的是「只显示窗口的一部分」请用下面的 Region 裁剪，**不要用 `transparent`**：WebView 内容区仍渲染，透明不等于裁剪。
+
+**Windows 透明窗口三大版本坑（issue #1611/#1779 + 本地源码，按顺序处理）**：
+
+1. **必须与 shadow 互斥**：`transparent=True` 时同时设 `shadow=False`。维护者定性「shadow 引入后破坏了透明」（#1611）；有边框/阴影时透明背景会异常。
+2. **必须 hidden + show/hide 接力**：用 `create_window(..., hidden=True, transparent=True)`，否则背景显示为系统主题色。本地 6.2.1 快照 `winforms.py` 保留官方 hack——透明窗口创建后走 `show()→hide()`，在 `Navigating` 事件才真正显示（源码注释 "no idea why this works"）。这是官方实现，不是野路子。
+3. **透明区域 click-through 未解**：透明区域的鼠标点击会穿透到下层窗口，WebView2 不支持时无解（#1779 维护者 2026-02 "out of ideas"，6.0 分支有部分修复但不通用）。**需要点击交互的悬浮件优先用 Region 裁剪而非 `transparent`**（见下节）。
+
+> 状态标注：坑 1/2 有本地源码直接印证；坑 3（click-through）为 issue 一手定性，跨平台/跨 WebView2 版本行为不一，落地前用目标环境实测。frameless 缩放另依赖 WinUI3 新分支（#1749），标准 WinForms frameless 不可缩放。
 
 > ⚠️ `evaluate_js` 的代码会被包进普通函数体执行，**不能用顶层 `await`**（实证抛 `SyntaxError: await is only valid in async functions`）。需要异步逻辑时用 `.then()` 链或由 Python 侧发起 HTTP 请求。
 
@@ -171,4 +180,42 @@ window = webview.create_window('App', url, frameless=True, easy_drag=False)
 - 关联字段 `webview.settings['DRAG_REGION_DIRECT_TARGET_ONLY']`（默认 `False`）：为 `True` 时仅元素自身（不含子元素）响应拖动。
 - `easy_drag=True` 是另一种方案（整窗可拖），与 drag-region 二选一；表单类应用整窗可拖会干扰文本选择，**推荐 drag-region**。
 
+**静态 vs 动态拖拽区（issue #1355）**：`.pywebview-drag-region` 只在**页面首次加载时**被扫描初始化；运行时由脚本动态注入的拖拽元素（SPA 换页、HTMX 局部刷新）**不会自动生效**。两条对策：
+
+1. 重新初始化：用 `MutationObserver` 监听 DOM 变化，注入后重建拖拽区（社区方案，**未本机复现**）；
+2. 自行接管拖拽消息：JS 里调 `window.pywebview._bridge.call('pywebviewMoveWindow', [x, y], 'move')`（#1355 用户验证可行，属内部桥接、版本敏感，优先方案 1）。
+
+> 判据：静态 HTML 里的拖拽区自动生效；SPA/HTMX 动态插入的必须显式重初始化。
+
 ---
+
+## 窗口形态与区域裁剪（Win32 Region）
+
+> **适用场景**：悬浮件 / 桌宠 / 贴边收纳——同一窗口在「正常 / 细条 / 窄栏」间切换，不重建窗口。
+> 几何读数与 DPI 换算集中在 [01 窗口与生命周期](01-window-and-lifecycle.md) 的「Win32 几何实测读数」，本节只写流程与判据。
+
+1. **定形态参数**：`create_window(..., frameless=True, shadow=False, min_size=(40, 40))`。`min_size` 缺省 (200, 100) 会咬住细条，必须先显式覆盖。
+2. **取句柄**：`before_show` 后用 `window.native.Handle.ToInt32()`；ctypes 调用传 `c_void_p(hwnd)`，GDI 句柄 `restype=c_ssize_t`。
+3. **切尺寸**：`window.resize(w, h)` 传**逻辑像素**；需要精确落位时改用 `SetWindowPos`（物理像素 = 逻辑 × DPI scale）。
+4. **裁剪**：`CreateRectRgn(0, 0, w*scale, h*scale)` → `SetWindowRgn(hwnd, hrgn, True)`。Region 归系统所有，成功后不要再 `DeleteObject`。
+5. **读回校验**：`GetWindowRgn(hwnd, probe)` + `GetRgnBox(probe, rect)` 看可见区域；**不要拿 `SetWindowRgn` 的返回值当判据**（坏句柄也返回 True）。
+6. **每次改尺寸后重设 Region**：Region 是窗口级状态，不随 resize 自动收缩。
+
+**判据**（6.2.1 / DPI 200% 实测）：
+
+- `GetRgnBox` 尺寸 == 目标物理尺寸，且 `GetWindowRect` 不被 Region 改变 → 形态正确；
+- 想要 40 逻辑像素的窄栏，先给 `min_size=(40, 40)`；否则得到的是被缺省值咬住的 200×100 逻辑；
+- `frameless + shadow=False` 下 `GetWindowRect` 与 `GetClientRect` 一致，判定统一用 `GetWindowRect`。
+
+## 首帧与加载遮罩
+
+> **适用场景**：WebView2 冷启动首绘延迟造成白屏 / 闪烁；需要进度百分比与稳定最短展示时长。
+> 判定顺序（前一阶段产出是后一阶段输入）：
+
+1. **页面侧铺遮罩**：`#bootCover` + CSS 变量 `--boot-pct`；形态分档用**纯 CSS 媒体查询**，不要在 JS 里读窗口宽度判断形态（读到的时机与 DPI 域都不稳）。
+2. **Python 侧立就绪门**：`_ready=False`；`window.events.loaded` 里置真并投递 `__bootDone()`。所有 `pywebview.api.*` 调用必须等前端 `pywebviewready`（见 [02 JS↔Python 桥接](02-js-python-bridge.md)）。
+3. **装看门狗**：`threading.Timer(timeout, ...)`，超时视为链路断，用 `window.run_js('window.__bootDone && window.__bootDone()')` 兜底——**投递而不求值**。
+4. **前端收起**：`__bootDone()` 内部按 `MIN_DISPLAY - (performance.now() - T0)` 补时，再给遮罩加 `.done` 淡出；既避免闪白，也避免永久转圈。
+5. **实测两条路径**：人为让页面不调用 `__bootDone` 验兜底；正常调用时确认 `api` 被调用且看门狗未触发。本机 6.2.1 两条路径均通过（兜底触发后遮罩收起、正常路径未走兜底）。
+
+> 不要因为「首帧慢」就改用 `transparent=True` 或去掉遮罩；透明与裁剪是两件事（见上文）。

@@ -6,11 +6,18 @@
   B: 无边框拖拽区 —— frameless + .pywebview-drag-region + settings['DRAG_REGION_SELECTOR']（新 API，旧 webview.DRAG_REGION_SELECTOR 已弃用）
   C: load_css / webview.settings 全字段 / window.state 双向同步 + 事件订阅(StateEventType)
   F: 应用代码使用 logging（而非 print）作为运行日志（PASS 断言输出仍用 print 便于外部采集）
+  T: js_api 回调内同步 evaluate_js 的耗时（版本互等定性）
+  W: 原生 HWND / DPI 缩放 / frameless 几何 / min_size 生效 / SetWindowRgn 读回
+  E: 事件名清单（实例 events，核实 on_* 前缀是否已采用）
+  S: js_api 精细控制（_serializable=False 嵌套类不暴露给 JS）
+  H: 高频 api 调用（60 次连续调用耗时，6.0 callback 修复验证）
 
 运行方式：python scripts/pywebview_capability_probe.py → 自动开窗、自动断言、自动销毁窗口，最后打印 ALL_PASS / SOME_FAIL 并以 0/1 退出。
 
-依赖：仅 webview（pywebview 本体）。测试页面由 Python 标准库 http.server 提供（DOM 锚点 + /healthz），不依赖任何 Web 框架；断言目标全部是 pywebview API——DOM API / drag-region / settings 全字段 / load_css / state 双向同步 / StateEventType。
+依赖：仅 webview（pywebview 本体）；Win32 几何与 Region 断言在 Windows 上执行，其他平台自动跳过。测试页面由 Python 标准库 http.server 提供（DOM 锚点 + /healthz），不依赖任何 Web 框架；断言目标全部是 pywebview API——DOM API / drag-region / settings 全字段 / load_css / state 双向同步 / StateEventType / 回调求值计时 / 事件名清单 / _serializable 精细控制 / 高频 api 调用 / HWND 与 DPI / min_size / Region 读回。
 """
+import ctypes
+import ctypes.wintypes as wt
 import logging
 import socket
 import sys
@@ -27,6 +34,22 @@ TEST_HTML = """<!doctype html><html><head><title>Gap Demo</title></head><body>
 <div class="pywebview-drag-region" id="dragbar" style="height:32px;background:#ddd;">drag me</div>
 <div id="content">content-area</div>
 <input id="state-input" value="">
+<script>
+window.__probeEval = null;
+window.addEventListener('pywebviewready', async function () {
+  pywebview.api.probe_eval().then(function (r) { window.__probeEval = r; })
+    .catch(function (e) { window.__probeEval = {error: String(e)}; });
+  // H 项：60 次连续 api 调用总耗时
+  let t0 = performance.now();
+  let ps = [];
+  for (let i = 0; i < 60; i++) ps.push(pywebview.api.ping());
+  await Promise.all(ps);
+  window.__highFreqMs = Math.round(performance.now() - t0);
+  // S 项：_serializable=False 的类不应出现在 api 暴露面
+  window.__apiKeys = Object.keys(pywebview.api).sort().join(',');
+  window.__hiddenVisible = typeof pywebview.api.hidden === 'object';
+});
+</script>
 </body></html>"""
 
 class _Handler(BaseHTTPRequestHandler):
@@ -76,11 +99,39 @@ from webview.dom import ManipulationMode  # noqa: E402
 from webview.state import StateEventType  # noqa: E402
 
 RESULTS: list[tuple[str, bool, str]] = []
+IS_WIN = sys.platform == 'win32'
 
 
 def check(name: str, cond: bool, detail: str = ""):
     RESULTS.append((name, bool(cond), detail))
     print(f"[{'PASS' if cond else 'FAIL'}] {name} {detail}", flush=True)
+
+
+class _HiddenAttr:
+    """_serializable=False 的嵌套类：不应出现在 JS 的 pywebview.api 上。"""
+    _serializable = False
+
+    def secret(self):
+        return 'SHOULD_NOT_APPEAR'
+
+
+class ProbeApi:
+    """供前端在 pywebviewready 后回调：计时 js_api 回调线程内的同步求值。"""
+
+    hidden = _HiddenAttr()   # S 项：精细控制验证
+
+    def probe_eval(self):
+        t0 = time.time()
+        result = webview.windows[0].evaluate_js('1+1')
+        return {'result': result, 'seconds': round(time.time() - t0, 4)}
+
+    def ping(self):          # H 项：高频调用靶子
+        return 'pong'
+
+
+class RECT(ctypes.Structure):
+    _fields_ = [('l', ctypes.c_long), ('t', ctypes.c_long),
+                ('r', ctypes.c_long), ('b', ctypes.c_long)]
 
 
 state_events: list[tuple] = []
@@ -169,6 +220,85 @@ def verify(window: webview.Window):
         with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/healthz", timeout=5) as resp:
             check("S1.业务健康端点 /healthz==200", resp.status == 200, f"status={resp.status}")
 
+        # ---------- T1: js_api 回调内同步求值计时（版本互等定性） ----------
+        deadline = time.time() + 6
+        probe = None
+        while time.time() < deadline:
+            probe = window.evaluate_js('window.__probeEval')
+            if probe:
+                break
+            time.sleep(0.2)
+        seconds = probe.get('seconds') if isinstance(probe, dict) else None
+        check("T1.回调内 evaluate_js 计时 <500ms",
+              seconds is not None and seconds < 0.5, f"probe={probe}")
+
+        # ---------- E1: 事件名清单（核实 on_* 前缀是否已采用） ----------
+        ev_names = sorted(n for n in dir(window.events) if not n.startswith('_'))
+        check("E1.事件名为无 on_ 前缀（6.2.1）",
+              'minimized' in ev_names and 'on_minimized' not in ev_names,
+              f"events={ev_names}")
+
+        # ---------- S1: _serializable=False 精细控制 ----------
+        api_keys = window.evaluate_js('window.__apiKeys')
+        hidden_visible = window.evaluate_js('window.__hiddenVisible')
+        check("S2._serializable=False 嵌套类不暴露",
+              (not hidden_visible) and 'hidden' not in (api_keys or ''),
+              f"apiKeys={api_keys} hiddenVisible={hidden_visible}")
+
+        # ---------- H1: 高频 api 调用（6.0 callback 修复验证） ----------
+        hf_ms = window.evaluate_js('window.__highFreqMs')
+        check("H1.60 次连续 api 调用 <500ms（6.0 已修掉帧）",
+              hf_ms is not None and hf_ms < 500, f"60calls={hf_ms}ms")
+
+        # ---------- W1-W5: Win32 几何 / HWND / Region 读回 ----------
+        if IS_WIN:
+            u = ctypes.windll.user32
+            g = ctypes.windll.gdi32
+            g.CreateRectRgn.restype = ctypes.c_ssize_t
+            g.CreateRectRgn.argtypes = [ctypes.c_int] * 4
+            g.GetRgnBox.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            g.DeleteObject.argtypes = [ctypes.c_void_p]
+            u.GetWindowRgn.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            u.GetWindowRgn.restype = ctypes.c_int
+            u.GetDpiForWindow.argtypes = [ctypes.c_void_p]
+            u.GetDpiForWindow.restype = ctypes.c_uint
+
+            def box(hwnd):
+                probe_rgn = g.CreateRectRgn(0, 0, 0, 0)
+                u.GetWindowRgn(ctypes.c_void_p(hwnd), ctypes.c_void_p(probe_rgn))
+                r = RECT()
+                g.GetRgnBox(ctypes.c_void_p(probe_rgn), ctypes.byref(r))
+                g.DeleteObject(ctypes.c_void_p(probe_rgn))
+                return [r.r - r.l, r.b - r.t]
+
+            hwnd = window.native.Handle.ToInt32()
+            check("W1.native HWND 可取", hwnd > 0, f"hwnd={hwnd}")
+            scale = u.GetDpiForWindow(ctypes.c_void_p(hwnd)) / 96
+            check("W2.DPI 缩放比 >0", scale > 0, f"scale={scale}")
+            outer, client = RECT(), RECT()
+            u.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(outer))
+            u.GetClientRect(ctypes.c_void_p(hwnd), ctypes.byref(client))
+            check("W3.frameless outer==client",
+                  (outer.r - outer.l, outer.b - outer.t) == (client.r - client.l, client.b - client.t),
+                  f"outer={outer.r-outer.l}x{outer.b-outer.t}")
+            window.resize(40, 40)
+            time.sleep(0.5)
+            w = RECT()
+            u.GetWindowRect(ctypes.c_void_p(hwnd), ctypes.byref(w))
+            expected = int(40 * scale)
+            check("W4.min_size=(40,40) 生效（物理像素）",
+                  (w.r - w.l, w.b - w.t) == (expected, expected),
+                  f"actual={w.r-w.l}x{w.b-w.t} expected={expected}x{expected}")
+            region = g.CreateRectRgn(0, 0, int(60 * scale), int(30 * scale))
+            u.SetWindowRgn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int]
+            u.SetWindowRgn(ctypes.c_void_p(hwnd), ctypes.c_void_p(region), True)
+            time.sleep(0.3)
+            got = box(hwnd)
+            check("W5.Region 读回 GetRgnBox",
+                  got == [int(60 * scale), int(30 * scale)], f"box={got}")
+            full = g.CreateRectRgn(0, 0, 10000, 10000)
+            u.SetWindowRgn(ctypes.c_void_p(hwnd), ctypes.c_void_p(full), True)
+
     except Exception as e:  # noqa: BLE001
         log.exception("verify 阶段异常")
         check("EXC.无未捕获异常", False, repr(e))
@@ -185,11 +315,12 @@ def main() -> int:
 
     window = webview.create_window(
         "gap-demo", f"http://127.0.0.1:{PORT}/",
-        width=480, height=360, frameless=True, easy_drag=False,  # 真实启用 drag-region 场景
+        width=480, height=360, frameless=True, shadow=False, easy_drag=False,
+        min_size=(40, 40), js_api=ProbeApi(),  # 真实启用 drag-region + 形态切换场景
     )
     webview.start(verify, window, private_mode=True)
 
-    ok = all(passed for _, passed, _ in RESULTS) and len(RESULTS) >= 15
+    ok = all(passed for _, passed, _ in RESULTS) and len(RESULTS) >= 18
     print(f"RESULT_COUNT={len(RESULTS)}", flush=True)
     print("ALL_PASS" if ok else "SOME_FAIL", flush=True)
     return 0 if ok else 1

@@ -213,7 +213,12 @@ pywebview/                    ← 上游快照根目录
 5. **`windows` 列表在 destroy 后不清除**：`destroy()` 只销毁 GUI 对象；`webview.windows` 中仍保留 Window 实例（检查 `window.gui is None` 判断已销毁）。
 6. **`settings` 和 `_state` 是 ImmutableDict**：只允许单 key 赋值，不允许整体替换。
 7. **blocking 事件 handler 不能是 async**：`Event._check_handler` 在 `should_lock=True` 时 `raise TypeError`（blocking 模式在调用线程同步执行，无法 await）。
-8. **`evaluate_js` 在 `events.closing` blocking handler 内调用受限**：`_api_call` 检测 `in_blocking_handler()` → 跳过等待直接调后端；若页面尚未 loaded 则 raise。
+8. **blocking handler（`closing`/`before_show`/`before_load`）内的 API 调用**：官方 6.x docs 明确这些 handler 在 **GUI 线程**运行，API 调用可用——GUI 循环边等边泵消息（同模态框）；`evaluate_js`/`get_cookies` 需页面已 loaded，从 `before_show` 或首次 `before_load` 调会 `raise WebViewException`。**平台例外**：Android / WinUI3 上这两个方法从 blocking handler 调用抛 `RuntimeError`（WinUI3 多数对话框亦然）；EdgeChromium 从 `before_load` 调亦抛 `RuntimeError`——官方建议改从另一线程调用。本机 6.2.1/EdgeChromium 实测补充：worker 线程 `destroy()` 触发的 `closing` handler 里 `evaluate_js` 与 `run_js` 均挂起（handler 本身在 GUI 线程、正常返回），关窗前的 JS 交互须在 `closing` 之前完成。
+9. **Region 是窗口级状态，不随 resize 自动更新**：`SetWindowRgn` 对坏句柄也返回 True，不能作判据；读回用 `GetWindowRgn` + `GetRgnBox`（见 03/01）。
+10. **Win32 几何是物理像素，`resize` 收逻辑像素**：`min_size` 缺省 `(200,100)` 会咬住细条形态，必须显式覆盖；缩放比由 `GetDpiForWindow/96` 给出（见 01）。
+11. **首帧桥接有双重就绪门**：前端 `pywebviewready` 后才可调 api；遮罩需最短展示时长 + watchdog 兜底，否则白屏或永久转圈（见 02/03）。
+12. **原生外壳能力在 pywebview 之外**：托盘 / 任务栏 / 全局热键须自补；`Window` 不可 pickle，不能传进子进程；热键注册线程必须有消息泵（见 04）。
+13. **冻结态 dist 被运行进程占用时无法重建**：`WinError 5/32` 是症状而非 spec 错误；退出须优雅 `closing → destroy`（见 07）。
 
 ### 使用者诊断表
 
@@ -228,9 +233,20 @@ pywebview/                    ← 上游快照根目录
 | `window.destroy()` 后 `webview.windows` 里还能看到它 | §3.5 | **这是正常行为**——`windows` 列表不清除；检查 `window.gui is None` 判断已销毁 |
 | `settings['ALLOW_FILE_URLS'] = True` 不生效 | §3.6 | `settings` 是 ImmutableDict，必须 `webview.settings['ALLOW_FILE_URLS'] = True`（模块级），不能在运行时整体替换 settings |
 | `events.closing += async def my_handler(...)` → 启动即 TypeError | §3.7 | blocking 事件 handler 不能是 async；改为同步 def，需要异步逻辑时用 `asyncio.run_coroutine_threadsafe` |
-| 在 `events.closing` handler 里调 `evaluate_js` 后 UI 卡死 | §3.8 | blocking handler 持有事件锁 + evaluate_js 等待页面响应 → 死锁；改为 `run_js`（不等待返回）或 `window.gui.evaluate_js` 直接调 |
+| 在 `events.closing` handler 里调 `evaluate_js`/`run_js` 后 UI 卡死 | §3.8 | blocking handler 在 GUI 线程持有事件锁，JS 求值/投递等待页面响应 → 挂起；本轮实测两者都挂起（不只是取结果的 evaluate_js）。关窗前完成 JS 交互；Android/WinUI3 更是直接抛 RuntimeError，须改从另一线程调 |
 | JS 调 `pywebview.api.myMethod()` 返回 `SecurityException` | §4.2 guard | 页面 origin 不在 `_js_api_origins`；需 `webview.settings['ALLOWED_ORIGINS']` 白名单 |
 | `create_window(html='...')` 后 JS 调 api 返回 "token invalid" | §3.4 + §4.2 | `load_html` 后 token 重置；必须等 `pywebviewready` 再调 |
+| 切形态后窗口闪烁 / 全不可见 | §3.9 | 先看 Region 是否真生效：`GetWindowRgn`+`GetRgnBox` 读回；`SetWindowRgn` 返回值连坏句柄都给 True，不可作判据 |
+| 细条拉不窄（卡在约 200×100 逻辑） | §3.10 | `min_size` 缺省咬住，不是系统下限；先传 `min_size=(40,40)`，尺寸按 DPI 换算 |
+| 首帧白屏 / 永久转圈 | §3.11 | 缺遮罩最短展示与 watchdog 兜底，或 JS 在 `pywebviewready` 前调 api；按 03 首帧工作流补 |
+| 关窗后任务栏仍残留图标 | §3.12 | 只设 `WS_EX_TOOLWINDOW` 不够，须再调 `ITaskbarList::DeleteTab` 摘掉已存在的按钮 |
+| js_api 回调里 `evaluate_js` 偶发卡住 | §3.8 + 版本 | 先跑 `pywebview_capability_probe.py` 回调计时项：6.2.1 实测毫秒级；互等是 4/5.x 的版本相关坑，不先改架构 |
+| js_api 高频调用让 JS 掉帧 | 版本（6.0 已修） | 旧版 `_checkValue` 1ms setInterval 是瓶颈，6.0 改 callback 已修；6.x 正常使用即可，锁 5.x 才降频（见 02） |
+| 透明窗口背景异常 / 点击穿透 | 03 透明三坑 | `transparent` 须配 `shadow=False` + `hidden` 接力；click-through 是 WebView2 未解限制，需交互的悬浮件改用 Region 裁剪（见 03） |
+| 打包后 EXE 旁多出 `<app>.exe.WebView2` 目录 | 07 运行时排障 | 显式设 `webview.start(storage_path=...)` 指向可写用户目录（见 07） |
+| SPA/HTMX 动态注入的拖拽区拖不动 | 03 静态 vs 动态 | 拖拽区只在首次加载扫描，动态元素需 MutationObserver 重初始化或自接管桥接（见 03） |
+| 6.x 窗口不居中（左上/随机位置） | 01 窗口定位 | 6.x 早期 DPI 定位回归，master 已修；确认版本后 `window.move()` 手动居中兜底（见 01） |
+| 热键注册成功但按键没反应 | 04 全局热键 | 独立线程方案：注册与消息泵须同线程；UI 线程方案：hwnd 热键须 `BeginInvoke` 回投 GUI 线程；两者都要真泵消息（见 04） |
 
 **使用方式**：你的代码抛异常 / 行为异常 → 查本表找最匹配的行 → 看"根因"列确认 → 按不变式约束修正调用方式。
 

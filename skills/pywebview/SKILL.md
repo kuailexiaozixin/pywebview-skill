@@ -2,14 +2,33 @@
 
 name: pywebview
 description: >
-  pywebview 桌面 WebView 库参考技能，把上游源码与 8 个真实示例编成可用的工程参考。具体功能：① 上游完整源码 + CODEMAP 模块路由——查某 API 行为在哪实现、按不变式诊断表排异常；② 8 个真实示例（7 个应用/框架 + pywebview-mcp 运行中窗口验证工具）的架构、桥接 4 模式、线程模型、打包模式；③ 使用工作流 SOP（需求分析 → 定后端 → 选骨架 → js_api Controller → 桥接 → 线程模型 → 安全 → 自动化测试 → 打包分发 → 调试排障，从零到可分发）。用途：写/改 pywebview 桌面应用、查 API 行为与异常根因、按 SOP 搭应用并做 js_api 自动化测试。
+  pywebview 桌面 WebView 库参考技能，把上游源码与真实示例编成可用的工程参考。具体功能：① 上游完整源码 + CODEMAP 模块路由——查某 API 行为在哪实现、按不变式诊断表排异常；② 真实示例（应用/框架 + pywebview-mcp 运行中窗口验证工具）的架构、桥接 4 模式、线程模型、打包模式；③ 使用工作流 SOP（需求分析 → 定后端 → 选骨架 → js_api Controller → 桥接 → 线程模型 → 安全 → 自动化测试 → 打包分发 → 调试排障，从零到可分发）；④ 窗口形态与 Region 裁剪、首帧遮罩、托盘/任务栏/全局热键等原生外壳、高频投递纪律与构建环境隔离。用途：写/改 pywebview 桌面应用、查 API 行为与异常根因、按 SOP 搭应用并做 js_api 自动化测试。
 license: MIT
 ---
 
 # pywebview 参考技能
 
 本技能为 **pywebview 库的使用参考**。核心价值：
-让 AI 在写 pywebview 应用时能查阅上游源码理解 API 行为、参考 8 个示例的架构模式、按不变式排查异常、按 SOP 从零走到可分发。
+让 AI 在写 pywebview 应用时能查阅上游源码理解 API 行为、参考示例的架构模式、按不变式排查异常、按 SOP 从零走到可分发。
+
+## 选型认知：先想清楚该不该用、用在哪一层
+
+> 写第一行代码前先过这一节。它来自对 Microsoft WebView2 / Tauri / Electron 官方文档、InfoWorld 与同行评审研究的调研（证据链见研究记录）；只讲稳定的取舍逻辑，不写易变的体积/版本数字。
+
+**两个正交维度，别混为一谈**：① 有没有 GUI——图形界面强在可发现性、即时反馈、防错护栏与视觉/多状态任务，弱在自动化、可复现与批量操作；无 GUI（CLI/headless）正好相反，强在脚本化、可组合、低开销、远程运行，弱在可发现性与记忆负担。判据：探索性/一次性/新手任务选 GUI，重复/批量/自动化选 CLI，复杂场景可两者混合。② 套不套 WebView——Web/PWA（触达最大、权限最小）→ WebView 壳（本技能所在层，居中）→ 自带引擎的 Electron → 原生 GUI（能力最强、单平台），是一个「触达 ↔ 能力」的连续谱系。
+
+**WebView 路线在 GUI 情景里的长处**：复用现成的 Web 组件生态、团队技能与跨端代码；声明式 UI 迭代快；可增量嵌入原生应用（如 Office 复用 web UI）。相较自带 Chromium 的 Electron，**系统 WebView（pywebview/Tauri/Wails）体积与内存更小、冷启动更快，引擎安全补丁随系统滚动下发**，代价是渲染引擎版本不可控、要测多端差异；Electron 反过来赢在渲染确定性与生态成熟度。按这个取舍选，而不是按名声。
+
+**WebView 的固有风险——用之前就设防**（按六类记，逐条落到本技能既有纪律）：
+
+1. **资源开销**：每个 WebView 实例带一组浏览器进程，内存随实例数增长，冷启动有首绘延迟 → 少建实例、共享环境、首屏用原生遮罩（见 [03 DOM 与样式](references/03-dom-and-styling.md) 首帧节）。
+2. **跨平台渲染差异**：WebView2/WKWebView/WebKitGTK 三套引擎版本不一，新 Web API 可能缺席 → 跨平台测试矩阵（见 [06 窗口质检](references/06-window-qa-tooling.md)）。
+3. **安全边界放大**：网页在浏览器里是沙箱，进了宿主壳后桥接可把 XSS 升格为本地文件读取甚至 RCE；web→桌面迁移存在 CSP 执行偏差、敏感数据泄露、第三方越权访问文件系统的语义鸿沟 → 校验消息来源、拒绝泛型代理、最小暴露面（见 [02 JS↔Python 桥接](references/02-js-python-bridge.md) 令牌禁令）。
+4. **交互与无障碍**：快捷键与浏览器不同、无障碍树由系统合成且跨平台不一、合成层截图有空洞 → 关键快捷键自建、a11y 与截图实测。
+5. **通信延迟**：UI↔后端走 IPC，频繁通信增 CPU → 投递而非求值、消息批量化（见 [02](references/02-js-python-bridge.md) 求值通道）。
+6. **分发责任**：自带引擎者自担引擎补丁与升级，系统 WebView 者把补丁外包给系统 → 构建隔离、静态校验、优雅退出（见 [07 PyInstaller 集成](references/07-pyinstaller-intergration.md)）。
+
+> 一句话：轻量工具、内部工具、复用 Python 后端 → 本技能适用；只有要求像素级渲染一致、重度依赖最新 Web 特性、或需要深度单平台原生整合时才另评估路线——但这是按具体约束判断，不是一刀切禁用。
 
 ***
 
@@ -51,14 +70,16 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 **写应用前**（"这个 API 怎么用"）：
 
-1. 先翻 `CODEMAP.md` §7.1（上游 60 个 mini 示例的路由表）找对应功能面的脚本
+1. 先翻 `CODEMAP.md` §7.1（上游 mini 示例的路由表）找对应功能面的脚本
 2. 再看 `examples/README.md` 的"按功能面索引"找完整项目中的落地方式
+3. 窗口形态 / 首帧遮罩查 [03 DOM 与样式](references/03-dom-and-styling.md)；托盘 / 任务栏 / 全局热键 / 单实例查 [04 原生交互](references/04-native-interaction.md)；高频投递与求值纪律查 [02 JS↔Python 桥接](references/02-js-python-bridge.md)
 
 **排异常时**（"为什么 X 行为不对"）：
 
-1. 查 `CODEMAP.md` §3"使用者诊断表"（10 条 现象→不变式→根因）
+1. 查 `CODEMAP.md` §3"使用者诊断表"（现象→不变式→根因），含形态闪烁、细条拉不窄、首帧白屏、任务栏残留、求值偶发卡住
 2. 查 `CODEMAP.md` §2 路由表定位实现文件
 3. 查 `CODEMAP.md` §4 数据流理解完整调用链
+4. 求值卡住先用 `scripts/pywebview_capability_probe.py` 的回调计时项定性，再按版本处理，不直接改架构
 
 **理解架构时**（"该怎么做"）：
 
@@ -70,6 +91,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 1. `examples/README.md` §打包与部署（各应用的 spec 文件 + 路径分叉模式；pywebview-mcp 是 MCP 工具、无桌面 .spec）
 2. `CODEMAP.md` §7.3 `docs/guide/freezing.md`
+3. 构建环境隔离与产物落点（`WinError 5/32`、`EndUpdateResource failed (5)` 的成因与规避）见 [07 PyInstaller 集成](references/07-pyinstaller-intergration.md)
 
 **从零到分发的完整流程（写应用时按序走）**：见下方「使用工作流 SOP」。
 
@@ -91,7 +113,9 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 - **进阶需求**：文件关联、单实例唤起、自动更新、远程调试端口
 - **约束**：性能（阻塞任务能否移后台线程）、安全（暴露哪些 API、`ALLOWED_ORIGINS`）
 
-**判据**：能一句话说清「什么平台、装什么、怎么连、发给谁」。说不清先补需求，不进入编码。
+**能力账本**：自带窗口 / 桥接 / DOM / 状态 / 下载 / 菜单 / 对话框；需自补托盘、任务栏、全局热键、单实例、自动更新、权限与签名（见 [04 原生交互](references/04-native-interaction.md) 与 [07 PyInstaller 集成](references/07-pyinstaller-intergration.md)）。**已知限制**：Windows 透明窗口与 shadow 互斥、click-through 未解、frameless 缩放依赖 WinUI3（见 [03 DOM 与样式](references/03-dom-and-styling.md) 透明节）。
+
+**判据**：能一句话说清「什么平台、装什么、怎么连、发给谁」，并已判定用不用 pywebview。说不清先补需求，不进入编码。
 
 > 本技能的材料分布：上游源码快照在 `pywebview/`（禁手改，`CODEMAP.md` 为模块路由，`manifest.json`/`SYNCLOG.md` 为同步清单与日志）；示例集在 `examples/` + `examples/README.md`（13 章详解）；bootstrap 与质检脚本、原生窗口参考分别登记在阶段 2、阶段 9 的「看哪」。阶段 1 先看 `CODEMAP.md` §7.1 与示例集定环境。
 
@@ -103,7 +127,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 - 拉依赖/上游的网络诊断：直连→代理→顶 IP 逐级降级
 
 **判据**：`import webview` + `create_window("t","about:blank")` + `start()` 出一窗即环境 OK。
-- 查阅入口：`CODEMAP.md` §7.1（上游 60 个 mini 示例路由表）找对照脚本；`examples/README.md`「按功能面索引」找完整项目的落地方式（阶段 9/11 的诊断亦循此）
+- 查阅入口：`CODEMAP.md` §7.1（上游 mini 示例路由表）找对照脚本；`examples/README.md`「按功能面索引」找完整项目的落地方式（阶段 9/11 的诊断亦循此）
 
 ### 阶段 2 · 选骨架（「窗口装什么 + 前后端怎么连」）
 
@@ -113,6 +137,8 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 | **自己的 WSGI/Flask 作 URL 源** | 前后端彻底分离 | KLinePlayground |
 | **HTML 字符串 / 本地文件** | 单页、轻量 | 上游 `simple_browser`、littodoo（`html=`） |
 | **远程 URL** | 只当壳套现成网页 | 上游 `change_url` |
+| **多窗口（主面板 + 悬浮件）** | 常驻 widget、托盘唤起、形态切换 | 形态裁剪与首帧见 [03 DOM 与样式](references/03-dom-and-styling.md)；原生外壳见 [04 原生交互](references/04-native-interaction.md) |
+| **多进程（非阻塞 GUI）** | 后台重活在独立进程、GUI 不阻塞 | 官方 6.2 `multiprocess` 示例（独立进程 + 消息代理）；**不要 pickle Window**（#1384，见 [04 原生交互](references/04-native-interaction.md)） |
 
 - js_api vs REST：默认 js_api；纯前后端分离才走 REST（KLine）。
 - widget 型：`frameless + on_top + background_color`（littodoo）。
@@ -147,6 +173,7 @@ webview.start()
 - `window.events.shown.wait()`：需同步等「首次显示」时（littodoo `on_loaded`）
 - 全事件集 `initialized/shown/loaded/before_load/closing/closed/minimized/...`（StellarHub 全订阅）
 - `closing` handler `return False` → 取消关闭（AutoRewarder 关到托盘）
+- **首帧判据**：WebView2 冷启动有首绘延迟 → 页面铺遮罩、`loaded` 投递 `__bootDone()`、看门狗超时兜底；细则见 [03 DOM 与样式](references/03-dom-and-styling.md) 的首帧节
 
 ### 阶段 6 · 线程模型（**防 UI 冻结的硬规则**）
 
@@ -156,7 +183,7 @@ webview.start()
 - 每窗口一线程有序队列 + 超时/冻结检测（StellarHub `JsSender`）
 - 多锁分离 + 后台加载（AutoRewarder）
 
-**判据**：js_api 方法「启动后台任务立即返回」，结果用 `evaluate_js` 推回 JS。
+**判据**：js_api 方法「启动后台任务立即返回」，结果**投递**回 JS，不在回调里同步求值。高频更新同 key 合并 + token 丢过期帧；卡住时先跑 `scripts/pywebview_capability_probe.py` 的回调计时项定性（6.2.1 实测毫秒级，互等是 4/5.x 的版本相关坑），细则见 [02 JS↔Python 桥接](references/02-js-python-bridge.md)。
 
 ### 阶段 7 · 安全（暴露面最小化）
 
@@ -185,7 +212,7 @@ webview.start()
 - **CI 门（app 级）**：`pytest`（js_api 自研用例，TDD 红→绿）+ 打包后 `smoke_test`（冒烟）；UI 端到端验收面（可选）用 [pywebview-mcp](examples/pywebview-mcp/) 驱动真实窗口断言。（⚠️ 上游快照漂移检测 `track_upstream.py --strict` **不属本阶段**——它是「上游同步机制」的技能自维护门，见上文；本阶段测的是你的 pywebview 应用。）
 - **真实窗口端到端（agent 侧，可选）**：[pywebview-mcp](examples/pywebview-mcp/)（Playwright 式 MCP 服务器，examples/ 里唯一「非应用」条目）驱动**正在运行**的窗口做 UI 验收——`launch_app`（零改源码，自动 monkey-patch `webview.start`）→ `screenshot`（走**底层渲染器的原生 CDP**：pywebview 仅以 `REMOTE_DEBUGGING_PORT` 把 `--remote-debugging-port` 透传给 WebView2/Qt，见 `webview2core.py`/`qt.py`；故**仅 Chromium 系（WebView2=edgechromium/winui3、QtWebEngine）可截图，WebKit 系（cocoa/gtk）无 CDP 口**）/ `get_dom_tree`+`find_element`/`click`/`type_text`（走 pywebview 自身 `evaluate_js`，渲染器无关）/ `call_api`（直调 js_api）→ 断言「UI 真的按契约工作」。与上面的 `pytest`/`smoke_test` 分层：那些守 **js_api 逻辑回归**，它守 **真实窗口端到端**。它是**外部可选工具、不随本技能分发**，验收时按需 `uvx --from git+…` 临时拉起（详见 [examples/pywebview-mcp](examples/pywebview-mcp/) 与 [examples/README.md](examples/README.md)）。
 
-**配套窗口质检工具（随流程使用，不单列）**：`scripts/pywebview_capability_probe.py` 仅依赖 webview（测试页用标准库 http.server、16 项 API 断言）先证 API 面可用；`scripts/ui_window_verify.py`（`--url` 驱动，DOM 断言 + 可选截图，`--no-shot` 无头冒烟时用）与 `scripts/ui_automate.py`（点击/输入/导航/断言）验收运行中窗口；`scripts/run_ui_verify.bat` 是前者的一键入口（`--show` 出真实窗口复看）。
+**配套窗口质检工具（随流程使用，不单列）**：`scripts/pywebview_capability_probe.py` 仅依赖 webview（测试页用标准库 http.server，覆盖 DOM / drag-region / settings / state / 回调求值计时 / Win32 几何与 Region 读回）先证 API 面可用；`scripts/ui_window_verify.py`（`--url` 驱动，DOM 断言 + 可选截图，`--no-shot` 无头冒烟时用）与 `scripts/ui_automate.py`（点击/输入/导航/断言）验收运行中窗口；`scripts/run_ui_verify.bat` 是前者的一键入口（`--show` 出真实窗口复看）。
 
 **判据**：新增的每个 js_api 方法 / 事件 handler / 桥接方向都有对应用例；打包产物过 `smoke_test`；UI 验收面（可选）用 pywebview-mcp 驱动真实窗口截图/点击/调用 js_api 断言端到端。
 
@@ -194,12 +221,13 @@ webview.start()
 - PyInstaller：按平台 `.spec`（react-boilerplate 分平台 / AutoRewarder 标准+便携 / StellarHub Inno / KLine one-file）；`--collect-all` 平台后端；路径按 `sys.frozen`/`sys._MEIPASS` 分叉
 - **把 WebView2 运行时也随包分发**（KLine `installer_source/`）
 - **许可证合规**：引入 AGPL 项目（如 PPX）注意强 copyleft
-- **PyInstaller 打包集成（pywebview 专属：后端 hidden-import / WebView2 / pythonnet / 冻结态路径 / sidecar / 窗口质检）见 `references/07-pyinstaller-intergration.md`**；通用打包原理与 Inno Setup 安装包制作按 [PyInstaller 官方文档](https://pyinstaller.org/en/stable/) 与 [Inno Setup 官方文档](https://jrsoftware.org/ishelp/) 取舍。
-- 原生窗口深参考（只记上游 `pywebview/docs/` 缺失项）：`references/01-window-and-lifecycle.md`（建窗/gui 取值/事件实例性/多窗口）、`02-js-python-bridge.md`（就绪时序/state 竞态/订阅/令牌禁令）、`03-dom-and-styling.md`（DOM/settings 默认值/外链实现/日志默认/透明互斥）、`04-native-interaction.md`（对话框菜单拖放下载 Cookie 托盘的勘误与语义）、`05-server-window-integration.md`（自有框架服务启动顺序、就绪等待、端口竞争与联调表）、`06-window-qa-tooling.md`（质检工具分工/截图边界/探针）
+- **PyInstaller 打包集成（pywebview 专属：后端 hidden-import / WebView2 / pythonnet / 冻结态路径 / sidecar / 窗口质检 / 构建隔离）见 [07 PyInstaller 集成](references/07-pyinstaller-intergration.md)**；通用打包原理与 Inno Setup 安装包制作按 [PyInstaller 官方文档](https://pyinstaller.org/en/stable/) 与 [Inno Setup 官方文档](https://jrsoftware.org/ishelp/) 取舍。
+- **构建隔离**：静态校验 → 版本三处同步 → 全新临时目录出包 → 安装包先落临时区再回拷 → 优雅退出（否则占用态 `WinError 5/32`）；见 [07](references/07-pyinstaller-intergration.md) 的构建隔离节。
+- 原生窗口深参考（只记上游 `pywebview/docs/` 缺失项，按问题快速定位）：建窗顺序 / gui 取值 / 事件实例性与窗口居中回归查 [01 窗口与生命周期](references/01-window-and-lifecycle.md)；`pywebviewready` 就绪 / state 竞态与订阅 / 求值通道版本坑 / js_api 精细控制查 [02 JS↔Python 桥接](references/02-js-python-bridge.md)；DOM API / settings 默认值 / 透明三坑 / 静态与动态拖拽区 / 形态裁剪 / 首帧遮罩查 [03 DOM 与样式](references/03-dom-and-styling.md)；对话框菜单拖放下载 Cookie 的勘误、托盘两路径、任务栏 / 全局热键两方案选型查 [04 原生交互](references/04-native-interaction.md)；自有框架服务启动顺序 / 就绪等待 / 端口竞争查 [05 服务与窗口集成](references/05-server-window-integration.md)；质检工具分工 / 截图边界 / 能力探针查 [06 窗口质检](references/06-window-qa-tooling.md)
 
 ### 阶段 11 · 调试与排障
 
 - `webview.start(debug=True)` 开 DevTools；`REMOTE_DEBUGGING_PORT` 外接 Playwright / Chrome DevTools
-- **`evaluate_js` 死锁**：在 `closing`/`destroy` 前后别调它（窗口销毁时同步等待会挂）——用 `run_js`（不取结果）或超时+冻结检测兜底（StellarHub）
+- **`evaluate_js` 卡住**：`closing`/`destroy` 前后别调（窗口销毁时同步等待会挂），用 `run_js`（不取结果）或超时检测兜底（StellarHub）；普通回调里偶发卡 60 秒是 4/5.x 的版本相关坑，6.2.1 实测毫秒级，先用探针计时定性再改架构（见 [02 JS↔Python 桥接](references/02-js-python-bridge.md)）
 
-**主线**：需求分析 → 定后端 → 选骨架 → 一个 js_api Controller → 4 模式选桥 → 阻塞进后台线程 → 收敛安全暴露面 → **自动化测试兜底** → 按 `sys.frozen` 打包并随分发自检 → debug 排障。
+**主线**：需求分析 → 定后端 → 选骨架（含多窗口）→ 一个 js_api Controller → 4 模式选桥 → **投递而不求值** → 收敛安全暴露面 → **自动化测试兜底** → 按 `sys.frozen` 打包并随分发自检 → debug 排障。
