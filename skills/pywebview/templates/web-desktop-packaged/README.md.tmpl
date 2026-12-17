@@ -1,13 +1,14 @@
 # {{APP_NAME}}
 
-> {{APP_NAME}} 桌面应用的打包交付说明。最终交付物：单文件 Windows EXE（双击即用）。
+> {{APP_NAME}} 桌面应用的打包交付说明。最终交付物：Inno Setup 安装包（一键安装，安装后无需 Python 即可运行）。
 > 源码运行与一键启动脚本（`启动.bat`）见项目源码树的 README，本文件只描述打包产物。
 
 ## 用户说明书
 
 ### 启动
 
-直接双击 `{{APP_NAME}}.exe`，桌面窗口会弹出，控制台窗口显示启动日志与服务地址。
+运行安装包（默认装到当前用户目录、无需管理员权限），之后双击桌面/开始菜单快捷方式即可启动；
+主程序位于安装目录的 `{{APP_NAME}}/{{APP_NAME}}.exe`。桌面窗口会弹出，控制台显示启动日志与服务地址。
 无需安装 Python；如应用使用系统 WebView 运行时，目标机需预装对应运行时（如 Microsoft Edge WebView2 Runtime，Windows 10/11 通常已自带）。
 
 ### 退出
@@ -26,7 +27,8 @@
 - Web 框架：{{WEB_FRAMEWORK}}（导入名 `{{IMPORT_NAME}}`），服务端渲染
 - 桌面壳：{{DESKTOP_SHELL}}（平台运行时依赖见项目说明）
 - 服务器：{{SERVER}}（`reload=False`，冻结模式禁用 `serve()` 热重载）
-- 打包：PyInstaller `--onefile --noupx --console` 单文件 EXE
+- 打包：PyInstaller `--onedir --noupx --console` 产出目录，再由 Inno Setup 制成安装包（**唯一交付物**）；
+  不用 onefile——每次启动解压临时目录、启动慢、易被杀软误报（详见 pyinstaller 技能的模式选择）。
 
 ### 目录结构（被打包项目）
 
@@ -61,6 +63,10 @@
 Windows hidden-import：`clr` + `webview.platforms.winforms` + `webview.platforms.edgechromium`；
 桌面壳运行时文件由壳自带 hook 收集或经 `--add-data` 传入；函数内懒加载模块须显式 `--hidden-import`
 （或写进 `src/pyinstaller_hidden_imports.txt`）。
+
+出目录后别直接分发：用 Inno Setup 把 `dist/<App>/` 打成安装包（安装位置默认当前用户目录、
+不进 `Program Files`），这才是交付给用户的唯一产物；ISS 脚本与签名要点见 pyinstaller 技能的
+Inno Setup 集成章节（本技能 `references/07-pyinstaller-intergration.md` 的构建隔离一节亦有一键入口约定）。
 
 ### 交付验证
 

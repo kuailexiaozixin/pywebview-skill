@@ -42,6 +42,19 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 - **`packaging/spec.py` + `commands/build.py`** — 自动生成 PyInstaller `.spec`，一键产出三平台客户端。
 - **`scaffold.py` / `commands/dev.py`** — 多前端（Vue/React/Angular/HTML）脚手架 + dev server。
 
+## 机制剖析：一次 `pywebview.api.call()` 怎么走完
+
+> 上面是「有什么」，这节是「怎么运转」。沿一次前端调用的生命周期把 `bridge.py` / `application.py` 的实现链串起来——这是本摘录最值得借鉴、但表面看不出的部分。
+
+1. **只有一个桥对象**：`application.py` 把 `JavascriptAPI(self.bridge)` 作为唯一 `js_api` 传给 `create_window`；`bridge.py` 的 `Bridge` 才是真正持有注册表的内核，`JavascriptAPI` 只是它对 JS 的窄门面（`JavascriptAPI.call` 转调 `Bridge.call`）。JS 侧看不到 Python 业务对象本身。
+2. **显式命名空间注册**：业务方法用 `@api_method('user.greet')` 打标（`bridge.py:api_method`，写入 `__ppx_api_method__`，且强制名字含 `.`），`Bridge.register_api()` 用 `inspect.getmembers` 反射收集——**只有打了标的才暴露**，不是把整个对象的所有public方法都投影给 JS。这是"最小暴露面"的落地写法。
+3. **参数校验先于调用**：`Bridge.call` 先查 `_api` 表（未注册→`BridgeError('METHOD_NOT_FOUND')`），再用 `inspect.signature(handler).bind(*args, **kwargs)` 强校验（不符→`BridgeError('INVALID_PARAMS')`），然后才执行。错误是结构化的 `{code, message, request_id}`，不是裸异常。
+4. **async 适配（关键手法）**：`_resolve_awaitable` 让同一套桥同时吃同步和 `async def` 处理器——已有事件循环（如 uvicorn 线程）里 `asyncio.run` 会报错，就开一个 daemon worker 线程 `ppx-async-api` 去 `asyncio.run(value)` 并 join 取结果。这解决了"pywebview 的 js_api 是同步调用、业务却想用 async"的错配。
+5. **Python→JS 用 evaluate_js 推送**：`Bridge.emit(event, data)` 直接 `self._window.evaluate_js(...)`，且注释点明 `json.dumps(ensure_ascii=True)` 的 ASCII 转义是为防 `U+2028/U+2029` 破坏 JS 字符串字面量（源码 `bridge.py:emit` 旁的注释）。
+6. **单实例靠 OS 文件锁**：`instance.py:InstanceLock.acquire()` 在 Windows 用 `msvcrt.locking(LK_NBLCK)`、Unix 用 `fcntl.flock(LOCK_EX|LOCK_NB)` 锁住 `.instance.lock`，并把 PID 写进去；**锁随进程退出（哪怕崩溃）自动释放**。`release()` 刻意不 unlink 文件——注释写明"unlinking 会让竞态进程锁到不同 inode"，这是并发边界上的正确取舍。
+
+> 与本技能纪律的对应：第 1/2 点即 SKILL.md 的「单一 Controller + 收敛暴露面」，第 4 点即 references/02 的「阻塞任务进后台线程」，第 6 点是 references/04「单实例」的另一种更稳的实现（OS 锁而非仅命名互斥）。这些手法已抽象进 R02 便于复用。
+
 ## 目录结构
 
 ```
