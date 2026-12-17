@@ -32,10 +32,8 @@ Repository = "https://github.com/pangao1990/PPX.git"
 Issues = "https://github.com/pangao1990/PPX/issues"
 
 [tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.setuptools.package-dir]
-"" = "src"
+where = ["."]
+include = ["ppx_py*"]
 
 [tool.setuptools.package-data]
 ppx_py = ["template/assets/*"]

@@ -223,7 +223,7 @@ def start_tray(window):
 
 1. **要不要进任务栏？** 不要 → 先设 `WS_EX_TOOLWINDOW` 并清掉 `WS_EX_APPWINDOW`；仍闪一下按钮，是已创建的按钮没摘掉，再调 `ITaskbarList::DeleteTab`——**两步都要做**。
 2. **关窗是退出还是隐藏？** 常驻后台 → `window.events.closing += handler`，`handler` 内 `return False` 取消关闭，再 `window.hide()`。
-3. **二次双击要唤起已有实例？** → 命名互斥 + 命名事件/本地端口，见 [PPX 单实例实现](../examples/PPX/README.md) 与 [StellarHub](../examples/StellarHub/README.md)，不重写。
+3. **二次双击要唤起已有实例？** → 命名互斥 + 命名事件/本地端口，见 [PPX 单实例实现](../examples/PPX/ppx_py/instance.py)（[解读](../examples/解读/07-ppx.md)）与 [StellarHub](../examples/StellarHub/README.md)，不重写。
 4. **要全局唤起键？** → `RegisterHotKey`，在**有自己的消息泵**的线程注册并轮询 `PeekMessageW`；没有消息泵的工作线程注册成功也拿不到回调。
 
 ### 任务栏隐藏（6.2.1 实测，两步都验证过）

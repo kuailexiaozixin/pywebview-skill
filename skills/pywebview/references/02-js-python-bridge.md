@@ -63,7 +63,7 @@ window.state -= on_state     # 退订
 
 ## js_api 桥设计两手法（源自 PPX 实践，可复用）
 
-> 适用场景：js_api 方法较多、前后端接口要长期稳定、业务方法想写 `async def`。pywebview 本身不强制接口形态，这两条是把桥做窄做稳的通用手法，摘录自 [examples/PPX](../../examples/PPX/README.md) 的 `bridge.py`（本项目策展的干净框架包）。
+> 适用场景：js_api 方法较多、前后端接口要长期稳定、业务方法想写 `async def`。pywebview 本身不强制接口形态，这两条是把桥做窄做稳的通用手法，摘录自 [PPX 的 bridge.py](../../examples/PPX/ppx_py/bridge.py)（本项目策展的干净框架包；机制剖析见 [PPX 深度解读](../../examples/解读/07-ppx.md)）。
 
 1. **稳定 RPC 命名 + 单一入口**：不要让 JS 直接调 Python 方法名（一改名前端就崩）。做法是给业务方法打标并注册到一张表：`@api_method('user.greet')` 写入 `__ppx_api_method__`，注册时 `inspect.getmembers` 只收集打了标的，JS 侧统一走一个 `call(method, params, request_id)` 入口（`Bridge.call`）；未命中或参数不符用结构化错误返回（`BridgeError(code, message)`），不给裸异常。收益：接口名与内部方法名解耦、暴露面收敛到"打过标的"、错误可预测。这比"把整个对象投影给 JS"安全得多，正是上文安全边界要的窄接口。
 2. **同步桥适配 async 业务**：js_api 调用是同步的，业务却常是 `async def`。统一适配函数（PPX 的 `_resolve_awaitable`）：非 awaitable 直接返回；已能拿到 running loop 时 `asyncio.run`；否则开一个 daemon worker 线程跑 `asyncio.run(value)` 并 join 取结果——避免在已有事件循环的线程里直接 `asyncio.run` 抛错。配合"重活进后台线程、结果用 `run_js`/事件回投"的纪律，桥就不会阻塞 GUI 线程（见 SKILL.md 阶段 6 与本文「求值通道」节）。

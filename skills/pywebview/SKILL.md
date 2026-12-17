@@ -60,7 +60,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 * `manifest.json` 的 `exclude` 列表在同步替换前剔除无用文件（.git/、CI 配置、文档构建产物、品牌素材），**不影响 pywebview 运行功能代码**
 
-* `CODEMAP.md`、`examples/README.md`、`SKILL.md`、`manifest.json`、`SYNCLOG.md` 是**自研编排文件**，绝不随上游替换；`references/` 下的自研文档（`01-window-and-lifecycle.md` ~ `06-window-qa-tooling.md`）与 `scripts/` 的 `ui_window_verify.py` / `ui_automate.py` / `pywebview_capability_probe.py` / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`shared/` 通用主模板 + `backends/` 四后端专属模板 + 蓝图）同属自研内容，同样不随 `sync` 替换
+* `CODEMAP.md`、`examples/解读/`（示例解读文档集：总索引 + 共性模式 + 8 篇深度解读）、`SKILL.md`、`manifest.json`、`SYNCLOG.md` 是**自研编排文件**，绝不随上游替换；`references/` 下的自研文档（`01-window-and-lifecycle.md` ~ `06-window-qa-tooling.md`）与 `scripts/` 的 `ui_window_verify.py` / `ui_automate.py` / `pywebview_capability_probe.py` / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`shared/` 通用主模板 + `backends/` 四后端专属模板 + 蓝图）同属自研内容，同样不随 `sync` 替换
 
 * 功能代码锚点（`track_upstream.py` 第 2 线）：`webview/__init__.py`、`webview/js/api.js`、`webview/platforms/edgechromium.py`、`webview/window.py` 必须存在
 
@@ -71,7 +71,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 **写应用前**（"这个 API 怎么用"）：
 
 1. 先翻 `CODEMAP.md` §7.1（上游 mini 示例的路由表）找对应功能面的脚本
-2. 再看 `examples/README.md` 的"按功能面索引"找完整项目中的落地方式
+2. 再看 [examples/解读/00-共性模式](examples/解读/00-共性模式.md) 的"按功能面索引"找完整项目中的落地方式；要对某个项目做**机制级深度解读**（架构/设计思想/源码符号/可借鉴实践/局限批判），读 `examples/解读/` 下对应一篇（8 个示例各一篇，见 [解读总索引](examples/解读/README.md)）
 3. 窗口形态 / 首帧遮罩查 [03 DOM 与样式](references/03-dom-and-styling.md)；托盘 / 任务栏 / 全局热键 / 单实例查 [04 原生交互](references/04-native-interaction.md)；高频投递与求值纪律查 [02 JS↔Python 桥接](references/02-js-python-bridge.md)
 
 **排异常时**（"为什么 X 行为不对"）：
@@ -83,13 +83,13 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 **理解架构时**（"该怎么做"）：
 
-1. `examples/README.md` §架构设计原则（7 条）——前后端分离 / 模块依赖方向 / 层次化设计
-2. `examples/README.md` §线程模型 + §桥接通信 4 种模式
+1. [00-共性模式](examples/解读/00-共性模式.md) §架构设计原则（7 条）——前后端分离 / 模块依赖方向 / 层次化设计
+2. [00-共性模式](examples/解读/00-共性模式.md) §线程模型 + §桥接通信 4 种模式
 3. `CODEMAP.md` §1 模块地图 + §3 不变式
 
 **打包部署时**：
 
-1. `examples/README.md` §打包与部署（各应用的 spec 文件 + 路径分叉模式；pywebview-mcp 是 MCP 工具、无桌面 .spec）
+1. [00-共性模式](examples/解读/00-共性模式.md) §打包与部署（各应用的 spec 文件 + 路径分叉模式；pywebview-mcp 是 MCP 工具、无桌面 .spec）
 2. `CODEMAP.md` §7.3 `docs/guide/freezing.md`
 3. 构建环境隔离与产物落点（`WinError 5/32`、`EndUpdateResource failed (5)` 的成因与规避）见 [07 PyInstaller 集成](references/07-pyinstaller-intergration.md)
 
@@ -117,7 +117,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 **判据**：能一句话说清「什么平台、装什么、怎么连、发给谁」，并已判定用不用 pywebview。说不清先补需求，不进入编码。
 
-> 本技能的材料分布：上游源码快照在 `pywebview/`（禁手改，`CODEMAP.md` 为模块路由，`manifest.json`/`SYNCLOG.md` 为同步清单与日志）；示例集在 `examples/` + `examples/README.md`（13 章详解）；bootstrap 与质检脚本、原生窗口参考分别登记在阶段 2、阶段 9 的「看哪」。阶段 1 先看 `CODEMAP.md` §7.1 与示例集定环境。
+> 本技能的材料分布：上游源码快照在 `pywebview/`（禁手改，`CODEMAP.md` 为模块路由，`manifest.json`/`SYNCLOG.md` 为同步清单与日志）；示例集在 `examples/`，其解读文档集在 `examples/解读/`（[总索引](examples/解读/README.md) + [00-共性模式](examples/解读/00-共性模式.md) 按功能面索引与横切主题 + 8 篇按项目分的机制级深度解读）；bootstrap 与质检脚本、原生窗口参考分别登记在阶段 2、阶段 9 的「看哪」。阶段 1 先看 `CODEMAP.md` §7.1 与示例集定环境。
 
 ### 阶段 1 · 环境与依赖（先探后写）
 
@@ -127,7 +127,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 - 拉依赖/上游的网络诊断：直连→代理→顶 IP 逐级降级
 
 **判据**：`import webview` + `create_window("t","about:blank")` + `start()` 出一窗即环境 OK。
-- 查阅入口：`CODEMAP.md` §7.1（上游 mini 示例路由表）找对照脚本；`examples/README.md`「按功能面索引」找完整项目的落地方式（阶段 9/11 的诊断亦循此）
+- 查阅入口：`CODEMAP.md` §7.1（上游 mini 示例路由表）找对照脚本；[00-共性模式](examples/解读/00-共性模式.md)「按功能面索引」找完整项目的落地方式（阶段 9/11 的诊断亦循此）
 
 ### 阶段 2 · 选骨架（「窗口装什么 + 前后端怎么连」）
 
@@ -210,7 +210,7 @@ webview.start()
   - 主线程：非主线程 `start()` → raise（`test_start`）
 - **TDD 节奏**：每个 js_api 方法 / 桥接方向 / 事件 handler 各一个用例，红→绿；`pytest --timeout`（上游 `pyproject` 设 60s）。
 - **CI 门（app 级）**：`pytest`（js_api 自研用例，TDD 红→绿）+ 打包后 `smoke_test`（冒烟）；UI 端到端验收面（可选）用 [pywebview-mcp](examples/pywebview-mcp/) 驱动真实窗口断言。（⚠️ 上游快照漂移检测 `track_upstream.py --strict` **不属本阶段**——它是「上游同步机制」的技能自维护门，见上文；本阶段测的是你的 pywebview 应用。）
-- **真实窗口端到端（agent 侧，可选）**：[pywebview-mcp](examples/pywebview-mcp/)（Playwright 式 MCP 服务器，examples/ 里唯一「非应用」条目）驱动**正在运行**的窗口做 UI 验收——`launch_app`（零改源码，自动 monkey-patch `webview.start`）→ `screenshot`（走**底层渲染器的原生 CDP**：pywebview 仅以 `REMOTE_DEBUGGING_PORT` 把 `--remote-debugging-port` 透传给 WebView2/Qt，见 `webview2core.py`/`qt.py`；故**仅 Chromium 系（WebView2=edgechromium/winui3、QtWebEngine）可截图，WebKit 系（cocoa/gtk）无 CDP 口**）/ `get_dom_tree`+`find_element`/`click`/`type_text`（走 pywebview 自身 `evaluate_js`，渲染器无关）/ `call_api`（直调 js_api）→ 断言「UI 真的按契约工作」。与上面的 `pytest`/`smoke_test` 分层：那些守 **js_api 逻辑回归**，它守 **真实窗口端到端**。它是**外部可选工具、不随本技能分发**，验收时按需 `uvx --from git+…` 临时拉起（详见 [examples/pywebview-mcp](examples/pywebview-mcp/) 与 [examples/README.md](examples/README.md)）。
+- **真实窗口端到端（agent 侧，可选）**：[pywebview-mcp](examples/pywebview-mcp/)（Playwright 式 MCP 服务器，examples/ 里唯一「非应用」条目）驱动**正在运行**的窗口做 UI 验收——`launch_app`（零改源码，自动 monkey-patch `webview.start`）→ `screenshot`（走**底层渲染器的原生 CDP**：pywebview 仅以 `REMOTE_DEBUGGING_PORT` 把 `--remote-debugging-port` 透传给 WebView2/Qt，见 `webview2core.py`/`qt.py`；故**仅 Chromium 系（WebView2=edgechromium/winui3、QtWebEngine）可截图，WebKit 系（cocoa/gtk）无 CDP 口**）/ `get_dom_tree`+`find_element`/`click`/`type_text`（走 pywebview 自身 `evaluate_js`，渲染器无关）/ `call_api`（直调 js_api）→ 断言「UI 真的按契约工作」。与上面的 `pytest`/`smoke_test` 分层：那些守 **js_api 逻辑回归**，它守 **真实窗口端到端**。它是**外部可选工具、不随本技能分发**，验收时按需 `uvx --from git+…` 临时拉起（详见 [examples/pywebview-mcp](examples/pywebview-mcp/) 与 [解读总索引](examples/解读/README.md)）。
 
 **配套窗口质检工具（随流程使用，不单列）**：`scripts/pywebview_capability_probe.py` 仅依赖 webview（测试页用标准库 http.server，覆盖 DOM / drag-region / settings / state / 回调求值计时 / Win32 几何与 Region 读回）先证 API 面可用；`scripts/ui_window_verify.py`（`--url` 驱动，DOM 断言 + 可选截图，`--no-shot` 无头冒烟时用）与 `scripts/ui_automate.py`（点击/输入/导航/断言）验收运行中窗口；`scripts/run_ui_verify.bat` 是前者的一键入口（`--show` 出真实窗口复看）。
 
