@@ -12,6 +12,28 @@
 
 - **像素截图是可选增强，必须依赖真实显示器**：WebView2 的 `CoreWebView2` 只能在 UI 线程访问（须用 `form.Invoke` 调度），`CapturePreviewAsync` 需要窗口有真实渲染表面；隐藏窗口 / 无显示器的 headless 环境会截出 0 字节。截图前须先 `Show` 窗口；无显示器时自动降级为 DOM 法判空白，不影响主体检查。图像格式须用 `CoreWebView2CapturePreviewImageFormat.Png`（不是 `System.Drawing.Imaging.ImageFormat`）。
 - **冻结壳的像素验证要先等 WebView2 首帧，再截图**：窗口 `Show` 后 WebView2 冷启动有一帧渲染延迟（实测：窗口刚 visible 时截到的是 ~92 字节的空白首帧，等 ~6s 才截到完整的 1280×815 实际页面 ~30KB）。截图时机太早会把「还在首绘」误判成「壳没开/白屏缺陷」。正确做法：截前等到 `window.events.loaded`（`Event.wait(timeout)`，6.2.1 实测 API；或固定看门狗 `time.sleep(~5)` 兜底），再 `Show` 后取 `CapturePreviewAsync`；空白/半帧属正常冷启动态，**不算缺陷**，须以「等 loaded 后仍全白」才判真白屏。DOM 法同理——首绘完成前 `evaluate_js` 取到的 DOM 可能为空，断言前先等 `loaded`。
+
+  `events.loaded` 用法示例（与 `scripts/ui_window_verify.py` 的 `run_checks` 一致，实测 6.2.1）：
+
+  ```python
+  import threading, time
+
+  def wait_first_paint(window, timeout: float = 25.0) -> bool:
+      """等 WebView2 首帧渲染完成（loaded 事件），再放行截图/DOM 断言。
+      在 pywebview 工作线程里调用（webview.start(func, args) 传进来的那个）。"""
+      loaded = threading.Event()
+      window.events.loaded += lambda: loaded.set()      # __iadd__ 订阅，window.py:164
+      return loaded.wait(timeout)                       # 等价于 window.events.loaded.wait(timeout)
+
+  # 用法：run_checks(window, args) 内
+  if not wait_first_paint(window, timeout=25):
+      issues.append("窗口加载超时（25s 内未收到 loaded 事件）")
+      return
+  time.sleep(args.wait)            # loaded 后再留一拍（页面内 JS/htmx 异步渲染）
+  # …然后才是 DOM 断言 / CapturePreviewAsync 截图
+  ```
+
+  要点：`window.events.loaded` 是 `Event` 实例，`+=` 是订阅回调（`__iadd__`），`wait(timeout)`/`is_set()` 可直接调；回调在独立线程触发（`event.py` 里 `Event.set()` 起线程执行回调），所以主工作线程用 `threading.Event` 转一手再 `wait` 最稳。无头环境拿不到 `loaded` 时降级 DOM 法，别硬等。
 - 需在**有窗口会话**运行（本地 Windows 桌面天然满足）；纯无界面 CI 应改用 headless 审计。无头截图可用 html2canvas（`evaluate_js` 注入页面内渲染 canvas 导出 PNG）。
 
 ## 四个 UI 工具的分工与边界（防误用）
