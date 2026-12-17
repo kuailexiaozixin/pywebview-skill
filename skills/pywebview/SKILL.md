@@ -71,7 +71,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 **写应用前**（"这个 API 怎么用"）：
 
 1. 先翻 `CODEMAP.md` §7.1（上游 mini 示例的路由表）找对应功能面的脚本
-2. 再看 [examples/解读/00-共性模式](examples/解读/00-共性模式.md) 的"按功能面索引"找完整项目中的落地方式；要对某个项目做**机制级深度解读**（架构/设计思想/源码符号/可借鉴实践/局限批判），读 `examples/解读/` 下对应一篇（8 个示例各一篇，见 [解读总索引](examples/解读/README.md)）
+2. 再看 [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) 的"按功能面索引"找完整项目中的落地方式；要对某个项目做**机制级深度解读**（架构/设计思想/源码符号/可借鉴实践/局限批判），读 `examples/解读/` 下对应一篇（8 个示例各一篇，见 [解读总索引](examples/解读/README.md)）
 3. 窗口形态 / 首帧遮罩查 [03 DOM 与样式](references/03-dom-and-styling.md)；托盘 / 任务栏 / 全局热键 / 单实例查 [04 原生交互](references/04-native-interaction.md)；高频投递与求值纪律查 [02 JS↔Python 桥接](references/02-js-python-bridge.md)
 
 **排异常时**（"为什么 X 行为不对"）：
@@ -83,13 +83,13 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 **理解架构时**（"该怎么做"）：
 
-1. [00-共性模式](examples/解读/00-共性模式.md) §架构设计原则（7 条）——前后端分离 / 模块依赖方向 / 层次化设计
-2. [00-共性模式](examples/解读/00-共性模式.md) §线程模型 + §桥接通信 4 种模式
+1. [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) §架构设计原则（7 条）——前后端分离 / 模块依赖方向 / 层次化设计
+2. [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) §线程模型 + §桥接通信 4 种模式
 3. `CODEMAP.md` §1 模块地图 + §3 不变式
 
 **打包部署时**：
 
-1. [00-共性模式](examples/解读/00-共性模式.md) §打包与部署（各应用的 spec 文件 + 路径分叉模式；pywebview-mcp 是 MCP 工具、无桌面 .spec）
+1. [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) §打包与部署（各应用的 spec 文件 + 路径分叉模式；pywebview-mcp 是 MCP 工具、无桌面 .spec）
 2. `CODEMAP.md` §7.3 `docs/guide/freezing.md`
 3. 构建环境隔离与产物落点（`WinError 5/32`、`EndUpdateResource failed (5)` 的成因与规避）见 [07 PyInstaller 集成](references/07-pyinstaller-intergration.md)
 
@@ -117,7 +117,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 **判据**：能一句话说清「什么平台、装什么、怎么连、发给谁」，并已判定用不用 pywebview。说不清先补需求，不进入编码。
 
-> 本技能的材料分布：上游源码快照在 `pywebview/`（禁手改，`CODEMAP.md` 为模块路由，`manifest.json`/`SYNCLOG.md` 为同步清单与日志）；示例集在 `examples/`，其解读文档集在 `examples/解读/`（[总索引](examples/解读/README.md) + [00-共性模式](examples/解读/00-共性模式.md) 按功能面索引与横切主题 + 8 篇按项目分的机制级深度解读）；bootstrap 与质检脚本、原生窗口参考分别登记在阶段 2、阶段 9 的「看哪」。阶段 1 先看 `CODEMAP.md` §7.1 与示例集定环境。
+> 本技能的材料分布：上游源码快照在 `pywebview/`（禁手改，`CODEMAP.md` 为模块路由，`manifest.json`/`SYNCLOG.md` 为同步清单与日志）；示例集在 `examples/`，其解读文档集在 `examples/解读/`（[总索引](examples/解读/README.md) + [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) 按功能面索引与横切主题 + 8 篇按项目分的机制级深度解读）；bootstrap 与质检脚本、原生窗口参考分别登记在阶段 2、阶段 9 的「看哪」。阶段 1 先看 `CODEMAP.md` §7.1 与示例集定环境。
 
 ### 阶段 1 · 环境与依赖（先探后写）
 
@@ -127,7 +127,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 - 拉依赖/上游的网络诊断：直连→代理→顶 IP 逐级降级
 
 **判据**：`import webview` + `create_window("t","about:blank")` + `start()` 出一窗即环境 OK。
-- 查阅入口：`CODEMAP.md` §7.1（上游 mini 示例路由表）找对照脚本；[00-共性模式](examples/解读/00-共性模式.md)「按功能面索引」找完整项目的落地方式（阶段 9/11 的诊断亦循此）
+- 查阅入口：`CODEMAP.md` §7.1（上游 mini 示例路由表）找对照脚本；[共性模式](examples/解读/README.md#第二部分共性模式与横切主题)「按功能面索引」找完整项目的落地方式（阶段 9/11 的诊断亦循此）
 
 ### 阶段 2 · 选骨架（「窗口装什么 + 前后端怎么连」）
 

@@ -366,7 +366,7 @@ JS: pywebview.call('myMethod', '{"arg": 42}', '{id}', '{token}')
 
 ## 6. Examples → 源码对应
 
-| examples/ 或 examples/解读/00-共性模式.md 中的行为 | 库源码位置 |
+| examples/ 或 examples/解读/README.md 中的行为 | 库源码位置 |
 |---|---|
 | `gui='edgechromium'` 使用 WebView2 | `platforms/edgechromium.py` + `webview2core.py` |
 | `gui='qt'` 使用 Qt 后端 | `platforms/qt.py` |
