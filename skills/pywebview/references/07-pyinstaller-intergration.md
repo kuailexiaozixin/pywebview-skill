@@ -65,7 +65,7 @@ def has_webview2() -> bool:
 
 **做法**：
 - **随仓库分发一份已验证的 MZ bootstrapper**（先在本机拉一次、校验头字节为 `MZ`、大小合理，再提交进仓库的 `packaging/` 或同级目录），CI/构建时**只校验大小、不再联网拉取**；
-- 若需离线静默安装，安装器（如 Inno Setup `[Run]`/`[Code]`）调用仓库里那份 `MicrosoftEdgeWebview2Setup.exe`，参数 `--silent` 等；
+- 若需离线静默安装，安装器（如 Inno Setup `[Run]`/`[Code]`）调用仓库里那份 `MicrosoftEdgeWebview2Setup.exe`。**该 bootstrapper 是 Windows 风格的 MS 安装器（MSI/bootstrapper 系），静默开关只认单斜杠**：`/silent /install /norestart`。写成 CLI 习惯的双横线 `--silent --install` **会静默 no-op**——安装器「执行成功」退出码 0、目标机实际没装上，直到开壳时才暴露为「窗口秒退/白屏」。Inno `Exec` 对参数写错**不报错**，所以装完必须**用上面那段注册表探测重探一次**（装前探、装后再探，两者都为真才算装上；单靠 `Exec` 的返回码或 `ewWaitUntilTerminated` 完成都不可信）；
 - 校验手段：`Get-Item <path>` 的字节数落在合理区间（~1.5–1.7MB）+ 文件头 `MZ`，两者都通过才放行；避免被一个几 KB 的 HTML 假件骗过。
 
 > 这是「构建环境隔离 + 静态校验」纪律的一个特例：把**外部网络依赖从构建期挪到仓库期**，构建期只做离线校验。
@@ -85,7 +85,9 @@ Edge Chromium 模式底层依赖 pythonnet（.NET 互操作），其 `clr` 模�
 - **版本兼容**：pythonnet 3.0.x（Py 3.8–3.11）稳定；3.0.4+ 支持 3.12（实验性）；3.0.5+ 支持 3.13（需额外 DLL 处理）；
 - **`--console` 必须**：`console=True` 显示启动日志、确认服务就绪；`console=False` 进程可能后台静默崩溃、用户无反馈。
 
-打包检查清单：`--hidden-import clr` / `edgechromium` / `winforms` 齐备 + `--console` + DLL 诊断确认 libffi-8.dll 可达 + 无 Python 测试机验证 + Python 3.13 补 crypto/ssl DLL + **产物里 `_internal/clr_loader/ffi/dlls/<arch>/ClrLoader.dll` 与 `webview/lib/` 的 WebView2 互操作 DLL 存在**（缺一即运行时 `0x8007007E`，见下「原生壳降级纪律」）。
+打包检查清单：`--hidden-import clr` / `edgechromium` / `winforms` 齐备 + `--console` + DLL 诊断确认 libffi-8.dll 可达 + 无 Python 测试机验证 + Python 3.13 补 crypto/ssl DLL + **产物里 `_internal` 下递归能找到 `ClrLoader.dll`（`clr_loader/ffi/dlls/<arch>/`，amd64/x86）与 `webview/lib/` 的 WebView2 互操作 DLL**（缺一即运行时 `0x8007007E`，见下「原生壳降级纪律」）。
+
+**DLL 审计要「递归 + 名称变体容差」，别只查顶层、别写死单一文件名**：`_internal/` 里第三方/共享 DLL 落在哪个深度、叫什么后缀随 PyInstaller 版本与 CI 环境变——本机 embeddable 发行版常是 `libssl-3-x64.dll` / `libcrypto-3-x64.dll`，而 GitHub runner 上同一收集结果常是 `libssl-3.dll` / `libcrypto-3.dll`（**无 `-x64` 后缀**）。因此核对「crypto/ssl 链是否收全」时用递归 `find`/`Get-ChildItem -Recurse` 且按**通配**匹配（`libssl-3*.dll`、`libcrypto-3*.dll`），先枚举实际落到的名字再判，而不是 grep 一个写死的全名——只查 `_internal` 顶层会把嵌套目录里的命中漏掉、误报「缺失」，写死单一变体会在另一种环境误报「缺另一变体」。
 
 ## 原生壳降级纪律（面向双击用户的交付硬规则）
 
@@ -127,6 +129,8 @@ Windows 上 `--add-data` 分隔符是 `;`，macOS/Linux 是 `:`。更多路径�
 ## 窗口视觉质检
 
 打包后对真实 EXE 的 pywebview 原生窗口做视觉质检（用 pywebview-mcp 驱动真实窗口截图/点击/`evaluate_js` 断言），`debug=True` 只开人看的 DevTools、给不了可断言值。通用冒烟与防假绿按本节步骤自建。
+
+**冻结窗口的图标来源（别以为"冻结后窗口就没图标"，也别把 `icon=` 指向源文件）**：WinForms 后端（`edgechromium`/`winforms`）在建窗时解析图标——若没给 `icon=`（或给的路径在冻结态 `isfile` 为假），它会用 `ExtractIconW(..., sys.executable, 0)` **自动抽取 EXE 自身的资源图标**作为窗口/任务栏图标（本机 6.2.1 `platforms/winforms.py` 实测：先 `if icon and isfile(icon): Icon(icon)`，否则走 `ExtractIconW(sys.executable,0)`）。因此**只要 spec 给 EXE 设了 `icon=xxx.ico`，冻结窗口的任务栏/标题栏就自动是那个图标，无需在 `create_window` 再传**。反过来，若显式 `create_window(icon=...)` 传的是**构建机上的源路径**，冻结运行态该路径通常不存在（`sys._MEIPASS` 内没有源目录），`isfile` 为假会静默回退到 EXE 图标——要显式指定图标须指向 `_MEIPASS` 内**确实收进产物**的 `.ico`。
 
 > 通用打包能力（模式选择、命令、spec/hook、版本元数据、路径、排错、冒烟、Inno Setup 安装包、签名与跨平台）按 [PyInstaller 官方文档](https://pyinstaller.org/en/stable/) 取舍。本文只覆盖 pywebview 这一层。
 

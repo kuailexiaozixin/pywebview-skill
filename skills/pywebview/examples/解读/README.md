@@ -232,27 +232,19 @@ pywebview 的 GUI 事件循环（Qt / Cocoa / WinForms 的 `exec()` / `run()`）
 
 `window.evaluate_js(code)` 是**同步阻塞调用**——它等待 WebView2/WebKit 执行完 `code` 并返回结果。如果执行时窗口正在销毁（`destroy()` 已触发、WebView 进程即将退出），调用会**永远等待**。
 
-- [StellarHub/stellarhub/jssender.py](../StellarHub/stellarhub/jssender.py) 的 `JsSender`：每次 call 设 `self._since = time.monotonic()`，超时则打印冻结告警、放弃该 call 继续队列——**线程永不死锁**。
-- [AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py) 的 `_destroy_secondary_windows`：注释明确"being destroyed, so evaluate_js logging isn't reliable"——销毁流程中不再调用 `evaluate_js`。
-
-**规则**: 在 `events.closed` 回调或 `destroy()` 前后，不要调用 `evaluate_js`。
+**规则**: 在 `events.closed` 回调或 `destroy()` 前后，不要调用 `evaluate_js`；大量推送要用有界队列 + 超时 + 冻结检测。两种真实实现（StellarHub 的 `_since`/Condition 防冻结引擎、AutoRewarder 的销毁期禁调用）见[第 4 篇](04-stellarhub.md)与[第 3 篇](03-autorewarder.md)。
 
 ### JS 桥接初始化竞态
 
-`window.pywebview` 对象由 webview 运行时**异步注入**——HTML 的 `<script>` 执行时它可能尚不存在。
-
-- [WatermarkRemover-AI/ui/index.html](../WatermarkRemover-AI/ui/index.html)：先 `addEventListener('pywebviewready', init)`，同时 `setInterval(check, 500)` 轮询 fallback。
-- [pywebview-react-boilerplate/src/hooks/pythonBridge.js](../pywebview-react-boilerplate/src/hooks/pythonBridge.js)：`if (window.pywebview) ... else addEventListener('pywebviewready', ...)`。
-
-**规则**: 任何 JS 代码访问 `window.pywebview` 前必须处理"尚未注入"的情况。
+`window.pywebview` 对象由 webview 运行时**异步注入**——HTML 的 `<script>` 执行时它可能尚不存在。**规则**: 任何 JS 代码访问 `window.pywebview` 前必须处理"尚未注入"的情况（`pywebviewready` 监听 + 轮询 fallback）。两种实现见[第 2 篇](02-watermark-remover-ai.md)与[第 1 篇](01-react-boilerplate.md)。
 
 ### 文件对话框取消
 
-`window.create_file_dialog(...)` 在用户按"取消"时返回 `None`（而非空列表、不抛异常）。[pywebview-react-boilerplate/src/index.py](../pywebview-react-boilerplate/src/index.py) 的 `save_content()`：`if not filename: return`。**规则**: 返回值使用前做 truthiness 检查。
+`window.create_file_dialog(...)` 在用户按"取消"时返回 `None`（而非空列表、不抛异常）。**规则**: 返回值使用前做 truthiness 检查（实现见[第 1 篇](01-react-boilerplate.md)）。
 
 ### 窗口复用时的 URL 缓存
 
-`window.load_url(new_url)` 在同一窗口切换内容时，WebView 可能缓存旧响应。[AutoRewarder/src/api.py](../AutoRewarder/src/api.py) 的 `_reuse_window()`：`load_url` 前先 `show()`。
+`window.load_url(new_url)` 在同一窗口切换内容时，WebView 可能缓存旧响应。**规则**: 复用窗口时先 `show()` 再 `load_url`（实现见[第 3 篇](03-autorewarder.md)）。
 
 ---
 
@@ -335,7 +327,7 @@ View (HTML/JS/React) → Bridge (js_api/evaluate_js/events) → Controller/组�
 
 ## 单实例保护
 
-[StellarHub/stellarhub/instance.py](../StellarHub/stellarhub/instance.py) 展示多层单实例：① Named Mutex（`CreateMutexW`，同 session 互斥）②本地 TCP 端口信号（第二副本请求第一副本 show 而非退出）③卡死接管（确认对方进程 >60s 才 kill）。[PPX/ppx_py/instance.py](../PPX/ppx_py/instance.py) 用 OS 文件锁（`msvcrt.locking`/`fcntl.flock`）——锁随进程崩溃自动释放。详见[解读第 4 篇](04-stellarhub.md)与[第 7 篇](07-ppx.md)。
+两种实现路线：命名互斥 + 端口信号 + 卡死接管（[第 4 篇](04-stellarhub.md)）、OS 文件锁随崩溃自动释放（[第 7 篇](07-ppx.md)）。共性判据：单实例要覆盖"新进程唤起旧窗而非退出"，且锁须能容忍进程崩溃（否则残留锁文件会永久挡住新实例）。具体符号（Named Mutex/`msvcrt.locking` 等）见对应项目篇。
 
 ---
 
