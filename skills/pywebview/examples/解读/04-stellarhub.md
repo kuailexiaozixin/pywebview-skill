@@ -103,6 +103,29 @@ StellarHub 大量绕过 pywebview API 直接操作原生对象，这是它"生�
 - 辅助功能（托盘/单实例）异步启动、失败降级，不进关键启动路径。
 - DPI/几何计算一律用 `GetDpiForWindow/96` 换算，Win32 几何是物理像素、`resize` 收逻辑像素。
 
+## 源码级机制链：evaluate_js 有序防冻结引擎
+
+这是全库最核心的源码级机制，逐层落到 `jssender.py` 的真实行号：
+
+1. **Runner：单次调用的超时保护**（`jssender.py:7-52`）：类注释（第 8-12 行）直陈问题——pywebview 的 `evaluate_js` 在页面无响应时会永久等待；`run()`（第 43-52 行）用 `done.wait(self.timeout)` 限时等待，超时打印告警后**放弃该 call 继续队列**，不让一个卡死调用拖垮后续所有调用。核心执行在第 30 行 `box.window.evaluate_js(code)`。
+
+```python
+# jssender.py:43-52（真实摘录）
+def run(self, code):
+    ...
+    if done.wait(self.timeout):
+        ...
+    else:
+        print(f"[js] the page did not answer an evaluate_js in {self.timeout:.0f} s; going on without it", flush=True)
+```
+
+2. **Sender：队列 + 条件变量**（`jssender.py:57-109`）：每窗口一个 Sender，`self._q = collections.deque()`（第 65 行）+ `self._cv = threading.Condition()`（第 66 行）构成有界队列；`put(code, lossy=False)`（第 77 行）入队，`_run()`（第 97 行）串行从队头取代码执行。
+
+3. **冻结检测**（`jssender.py:68, 72-75, 105-109`）：`self._since = 0.0` 记录当前 `evaluate_js` 起始时刻，`busy_for()`（第 72 行）返回 `time.monotonic() - s`；`_run()` 在调用前置 `self._since = time.monotonic()`（第 105 行）、完成后清 0（第 109 行）。外部可据此判断"卡了多久"。
+
+**链条结论**：`put 入队 → Condition 串行出队 → Runner.run 限时 evaluate_js → 超时放弃 → _since 冻结检测`——四层叠加保证"有序 + 不阻塞 UI + 单点卡死不扩散"。这直接呼应 [02 JS↔Python 桥接](../../references/02-js-python-bridge.md) 的"投递而不求值"纪律，是全库把该纪律做到极致的实现。
+
+
 ## 十、局限与批判
 
 - **平台强绑定**：Win32/DWM/CoreWebView2 逃逸只在 edgechromium + Windows 成立，跨平台需整段条件隔离——它不是通用模板，是 Windows 专项参考。

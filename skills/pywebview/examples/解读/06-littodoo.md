@@ -109,6 +109,36 @@ def on_loaded():
 - 原生能力扩展用 `window.native`（WinForms Form）+ pythonnet 加载 C# dll，封装在一个 install 函数里。
 - `start(func=)` + `events.shown.wait()` 是"窗口就绪后初始化"的正确时序。
 
+## 源码级机制链：JSON 消息桥接极简 js_api
+
+沿 `windows/todo.py` 的真实行号串起"JS 发 JSON → Python msg() 分派 → 窗口操作"：
+
+1. **唯一桥方法**（`todo.py:60-66`）：`class Api` 的核心只有一个 `msg(self, raw: str)`——JS 侧把所有操作序列化成 JSON 字符串传进来，Python 侧 `json.loads(raw)`（第 67 行）后按 `type` 分派。**这是"单 RPC 入口"的最简形态**：整个应用对 JS 只暴露一个方法名 `msg`。
+
+```python
+# windows/todo.py:66-79（真实摘录）
+def msg(self, raw: str):
+    try:
+        b = json.loads(raw)
+    except Exception:
+        return
+    t = b.get("type")
+    w = self._win
+    if t == "save":
+        save_state(b.get("json") or "")
+    elif t == "close":
+        ...
+```
+
+2. **按 type 分派**（`todo.py:71-95`）：`save` → `save_state()`（第 72-73 行）；`close` → Windows 走 `self._chrome.Close()` 否则 `w.destroy()`；`pin` → Windows 走 `self._chrome.SetPinned()` 否则 `w.on_top = ...`；`opacity` → `w.transparent = True` + `set_window_size`。每个操作一个 if 分支，无额外框架。
+
+3. **平台双轨**（`todo.py:74-95`）：同一操作在 Windows 走原生 `self._chrome`（WindowsNative.dll 封装），非 Windows 走 pywebview 原生属性（`w.on_top`/`w.transparent`）。这是"能力边界外补 Win32"的极简实例。
+
+4. **建窗配置**（`todo.py:129-140`）：`frameless=True, easy_drag=True`（第 129-130 行）起步，再按平台 `_kw.update(...)`（第 137 行）覆盖；第 140 行 `webview.create_window(**_kw)`。
+
+**链条结论**：`JS msg(JSON) → json.loads → type 分派 → 原生/pywebview 双轨操作`。以一个方法覆盖全部交互，是 KISS 与单入口的典型；代价是 type 分支膨胀时可读性下降。
+
+
 ## 九、局限与批判
 
 - **`except ImportError: pip install` 自安装**：在应用运行时静默 pip 安装依赖是反模式（网络失败、权限、供应链风险都不可控），生产应改为明确报错+引导，或打包时确保依赖齐全。

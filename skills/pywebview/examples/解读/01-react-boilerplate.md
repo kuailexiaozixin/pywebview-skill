@@ -74,6 +74,34 @@ JS 侧 `usePythonApi(apiName, apiContent)` 是一个**非 Hook 风格的窄封�
 - 前端订阅一律走 `if (window.pywebview) ... else addEventListener('pywebviewready', ...)` 的竞态安全带。
 - 打包多平台时，用"路径存在性探测"代替平台判断来决定资源位置，更健壮。
 
+## 源码级机制链：一次 state 同步的完整路径
+
+沿 `index.py` 的真实调用链串起"Python 每秒写 state → React 读 state"的闭环，每个环节落到源码行：
+
+1. **定时器装配**（`src/index.py:40-57`）：`set_interval(interval)` 返回装饰器；被装饰函数 `update_ticker` 体内用 `threading.Event` 的 `stopped.wait(interval)` 做可中断 sleep，`threading.Thread(target=loop, daemon=True)` 起后台线程。关键：`while not stopped.wait(interval)` 让停止信号与定时等待合并成一个原子等待，避免单独 sleep 无法中断。
+
+```python
+# src/index.py:42-52（真实摘录）
+def wrapper(*args, **kwargs):
+    stopped = threading.Event()
+    def loop():  # executed in another thread
+        while not stopped.wait(interval):  # until stopped
+            function(*args, **kwargs)
+    t = threading.Thread(target=loop)
+    t.daemon = True  # stop if the program exits
+    t.start()
+    return stopped
+```
+
+2. **写 state**（`src/index.py:60-62`）：`@set_interval(1)` 装饰的 `update_ticker(window)` 每秒执行 `window.state.ticker = int(time())`。这一步经 pywebview 的 `State.__setitem__` 注入 JS 侧。
+
+3. **触发时机**（`src/index.py:66-67`）：`create_window(..., js_api=Api())` 建窗后，`window.events.loaded += lambda: update_ticker(window)` —— **定时器不是装饰时就跑**，而是等 `loaded` 事件后才手工启动第一次（否则 window 还没就绪）。这是"桥接就绪时序"的最简实例。
+
+4. **JS 侧消费**：React 端 `usePythonState` 轮询 `pywebview.state.ticker`（见前端源码）；状态同步是"Python 推 + JS 读"的单向链，没有 JS→Python 回填。
+
+**链条结论**：`loaded 事件门 → daemon 定时线程 → window.state 赋值 → JS 轮询读取`。局限也在这条链上：定时器不在窗口关闭时显式停止（靠 daemon 随进程退出），state 单向——详见"局限与批判"。
+
+
 ## 八、局限与批判
 
 - `usePythonApi` 未处理 `pywebviewready`，若在桥注入前调用会抛错——生产项目应比照 `usePythonState` 加上就绪判断。

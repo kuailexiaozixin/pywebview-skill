@@ -74,6 +74,21 @@ installer_source/
 - 冻结态资源路径统一走一个 `get_resource_path()`（本例 `sys._MEIPASS`）——与 [07 PyInstaller 集成](../../references/07-pyinstaller-intergration.md) 的路径适配一致。
 - 外部运行时依赖（WebView2/VC++）显式检测+安装，别假设目标机已装。
 
+## 源码级机制链：服务就绪门 + 端口探测
+
+沿 `main_pywebview.py` 的真实行号串起"起 Flask → 等 healthz → 才 create_window"：
+
+1. **端口探测**（`main_pywebview.py:32-36`）：`find_free_port()` 用 socket 试绑拿空闲端口，避免固定端口冲突；结果存 `self.port`（第 30 行），后端与窗口 URL 共用。
+
+2. **后台起服务**（`main_pywebview.py:38, 116-118`）：`start_flask_server()` 作为 `threading.Thread(target=..., daemon=True)` 的 target 在后台线程跑（第 116-118 行），不阻塞主线程。
+
+3. **就绪轮询门**（`main_pywebview.py:123-140`）：`health_url = f"http://127.0.0.1:{port}/api/health"`（第 126 行），最多 30 次 `urllib.request.urlopen(health_url, timeout=1)`（第 130 行）+ `time.sleep(0.5)`，拿到 200 才置 `is_ready = True`；超时则 `sys.exit(1)`。**这就是首帧白屏的对冲**：窗口在服务未就绪时不建，避免加载失败页。
+
+4. **建窗**（`main_pywebview.py:149`）：`webview.create_window(title=..., url=f"http://127.0.0.1:{port}/", ...)` 用同一端口；第 169 行 `webview.start(debug=False)`。
+
+**链条结论**：`find_free_port → 后台线程起服务 → healthz 轮询（30×0.5s）→ create_window(url) → start`。这是"自有框架服务 + 原生窗口"形态的标准就绪门，与 [05 服务与窗口集成](../../references/05-server-window-integration.md) 呼应。
+
+
 ## 八、局限与批判
 
 - `create_window` 无 `js_api`，前后端通信全靠 HTTP——若要做"原生文件对话框""窗口控制"等桌面特有功能，仍需引入 js_api，本例未覆盖。

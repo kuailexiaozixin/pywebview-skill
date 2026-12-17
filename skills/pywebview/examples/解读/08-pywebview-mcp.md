@@ -86,6 +86,21 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 - 多能力按通道拆，每条通道标注平台边界和降级行为，别混在一个接口里。
 - 超时/失败信息要"可操作"——告诉用户下一步做什么，而非仅抛异常。
 
+## 源码级机制链：外部进程如何零改源码驱动运行中窗口
+
+沿 `server.py` + `bridge.py` 的真实行号串起"MCP 工具调用 → HTTP 到应用内 bridge → evaluate_js 操作 DOM"：
+
+1. **应用内 bridge 注入**（`bridge.py:24, 61-84`）：`_window` 全局保存注册窗口（第 24 行）；`_eval_js(script, timeout=5.0)`（第 61 行）是核心——`_window.evaluate_js(script)`（第 67 行）真正执行 JS，并带超时保护（第 84 行"main thread may be blocked"诊断）。应用只需 `install_bridge(window)` 即在 `webview.start` 前挂上这个 HTTP 服务。
+
+2. **就绪判定**（`bridge.py:34-36`）：`_ready_from(dom_ready, has_content, pywebview_ready, idle_ms, quiet_ms)` 是纯函数——DOM complete + 有内容 + pywebview API 就绪 + UI 静止，四个条件全满足才算可驱动。纯函数设计让它可脱离 pywebview 单测。
+
+3. **MCP 工具层**（`server.py:249-378`）：`screenshot()`（第 250 行）、`get_dom_tree()`（第 265 行）、`click()`（第 324 行）、`type_text()`（第 358 行）等 `@mcp.tool()` 装饰器暴露给 AI agent；每个工具转调应用内 bridge 的 HTTP 端点（`_get`/`_post`，第 165/177 行）。
+
+4. **截图走 CDP**（`server.py:24-25, 250-257`）：`capture_screenshot` 来自 `cdp.py`，经 `ensure_webview2_cdp_flags`（第 25 行）启用 CDP——绕开合成层截图的空洞问题（呼应 [04 原生交互](../../references/04-native-interaction.md) 的截图坑）。
+
+**链条结论**：`AI agent → MCP tool → HTTP 请求 → 应用内 bridge._eval_js → window.evaluate_js → DOM 操作/截图`。零改源码的关键：bridge 是可选注入的旁路，应用本身不知情——这是"外部客户端集成"路线的范本。
+
+
 ## 九、局限与批判
 
 - **eval_python 是巨大风险面**：在 app 进程 eval 任意代码，仅适合本地调试，绝不能暴露到不受信网络。
