@@ -52,23 +52,53 @@ def has_webview2() -> bool:
     )
     for hive, key_path in locations:
         try:
-            with winreg.OpenKey(hive, key_path):
+            with winreg.OpenKey(hive, key_path) as k:
                 return True
         except OSError:
             pass
     return False
 ```
 
+### 随包分发 Evergreen Runtime bootstrapper：别在 CI 联网现拉
+
+**决定性的坑（实测）**：微软官方 `go.microsoft.com/fwlink` 下载链接（`?linkid=…`）现在多返回一个 **JS/HTML 中间页**，而不是直给 MZ 可执行文件——curl 直接拉到的不是 ~1.6MB 的 `MZ`，而是一个 `<!DOCTYPE html>` 网页。若在 CI 里写「运行时联网现拉 bootstrapper」的步骤，CI 会下到 HTML 而不是 bootstrapper，后续安装器打包或运行时安装都会失败。
+
+**做法**：
+- **随仓库分发一份已验证的 MZ bootstrapper**（先在本机拉一次、校验头字节为 `MZ`、大小合理，再提交进仓库的 `packaging/` 或同级目录），CI/构建时**只校验大小、不再联网拉取**；
+- 若需离线静默安装，安装器（如 Inno Setup `[Run]`/`[Code]`）调用仓库里那份 `MicrosoftEdgeWebview2Setup.exe`，参数 `--silent` 等；
+- 校验手段：`Get-Item <path>` 的字节数落在合理区间（~1.5–1.7MB）+ 文件头 `MZ`，两者都通过才放行；避免被一个几 KB 的 HTML 假件骗过。
+
+> 这是「构建环境隔离 + 静态校验」纪律的一个特例：把**外部网络依赖从构建期挪到仓库期**，构建期只做离线校验。
+
 ## pythonnet + pywebview（Windows Edge 模式）
 
 Edge Chromium 模式底层依赖 pythonnet（.NET 互操作），其 `clr` 模块打包行为特殊：
 
-- **hidden-import**：`clr`、`webview.platforms.edgechromium`、`webview.platforms.winforms`；
-- **系统 DLL**：Python 3.13 + pythonnet 3.1+ 需手动补 `libffi-8.dll`（不是 ffi-8.dll）、`libcrypto-3-x64.dll`、`libssl-3-x64.dll`；路径以 `sys.base_prefix` 递归查找为准，不硬编码 `Library/bin`；
+- **hidden-import**：`clr`、`webview.platforms.edgechromium`、`webview.platforms.winforms`（平台后端按 `gui=` 名懒加载，须显式声明，否则 edgechromium 容器起不来）；
+- **系统 DLL**：Python 3.13 + pythonnet 3.1+ 需补 `libffi-8.dll`（不是 ffi-8.dll）、`libcrypto-3-x64.dll`、`libssl-3-x64.dll`；路径以 `sys.base_prefix/DLLs` 查找为准（不同发行版可能无此目录，缺失应跳过而非硬编码），不写死 `Library/bin`；
+- **.NET 互操作链的收集分工（别误判“没收集”）**：这条链由多个 hook 接力自动收集，前提是装了对应包的自带/贡献 hook——
+  - `clr_loader` 包里的原生加载器 `ClrLoader.dll`（`clr_loader/ffi/dlls/<arch>/`）：由 `pyinstaller-hooks-contrib` 的 `hook-clr_loader.py` 在 Windows 上自动 `collect_dynamic_libs("clr_loader")`；
+  - `Python.Runtime.dll`（.NET 运行时，`pythonnet/runtime/`）：由 contrib `hook-clr.py` 经 `importlib_metadata` 定位；
+  - `webview/js`（JS 桥）+ `webview/lib`（WebView2 互操作 DLL + 三架构 `WebView2Loader.dll`）：由 webview 自带 hook 收集。
+
+  实测（6.2.1 / PyInstaller 6.22.3，最简 spec 只给 `hiddenimports`、零显式 `collect_*` 调用）：上述 `ClrLoader.dll` / `Python.Runtime.dll` / `libffi-8.dll` / webview js 桥 / WebView2 互操作 DLL **全部自动落进 `_internal`**，冻结 EXE 真开 WebView2 窗口并请求本地服务（HTTP 200）。因此**默认不必显式 `collect_data_files("clr_loader")`**；仅当目标环境**没有** `pyinstaller-hooks-contrib`（或该 contrib 包版本过旧、缺 `hook-clr_loader.py`）时，才需手动补 `collect_data_files("clr_loader") + collect_dynamic_libs("clr_loader")`。
 - **版本兼容**：pythonnet 3.0.x（Py 3.8–3.11）稳定；3.0.4+ 支持 3.12（实验性）；3.0.5+ 支持 3.13（需额外 DLL 处理）；
 - **`--console` 必须**：`console=True` 显示启动日志、确认服务就绪；`console=False` 进程可能后台静默崩溃、用户无反馈。
 
-打包检查清单：`--hidden-import clr` / `edgechromium` / `winforms` 齐备 + `--console` + DLL 诊断确认 libffi-8.dll 可达 + 无 Python 测试机验证 + Python 3.13 补 crypto/ssl DLL。
+打包检查清单：`--hidden-import clr` / `edgechromium` / `winforms` 齐备 + `--console` + DLL 诊断确认 libffi-8.dll 可达 + 无 Python 测试机验证 + Python 3.13 补 crypto/ssl DLL + **产物里 `_internal/clr_loader/ffi/dlls/<arch>/ClrLoader.dll` 与 `webview/lib/` 的 WebView2 互操作 DLL 存在**（缺一即运行时 `0x8007007E`，见下「原生壳降级纪律」）。
+
+## 原生壳降级纪律（面向双击用户的交付硬规则）
+
+**现象**：原生 WebView 壳比“开系统浏览器”多两层可失败环节——① 冻结环境缺 `.NET` 互操作链（`pythonnet`/`clr`/`clr_loader` 未收集齐），`import webview` 起容器即抛；② 目标机缺 **WebView2 运行时**（老 Win10 / 精简系统），窗口创建失败或首帧白屏后秒退。任何一层炸掉，双击用户看到的就是“窗口一闪没了”（#1078 一族）。
+
+**纪律**：
+
+1. **预检 + 降级**：入口在最外层先试 `import webview`（及 `pythonnet`），失败或目标机缺 WebView2 运行时（注册表探测 Evergreen 客户端键，见「Windows WebView2 运行时」节）时，**不闪退**，改走 `os.startfile(url)` 打开系统默认浏览器；`os.startfile` 是 Windows 专有，非 Windows 平台本就无此降级路径。
+2. **降级后语义要对齐**：走浏览器分支时，若应用是“起后台服务再开窗口”的形态，须明确关窗/退出不一定停服务（浏览器分支没有窗口关闭钩子），或在文档里写明两种分支的生命周期差异，别让用户以为关浏览器=服务也停了。
+3. **无头冒烟开关**：提供一个环境变量开关（如 `<APP>_NO_SHELL=1`）强制走浏览器分支、不弹窗口——CI/无显示环境冒烟与“壳不可用”两条路径都用它兜底，避免在无 GUI 的 runner 上卡在建窗。
+4. **验收**：降级路径必须实测——人为制造 `.NET` 缺失（不收集 `clr_loader`）与 WebView2 运行时缺失两种环境，确认都落到浏览器而非闪退，且浏览器里 WebUI 仍可用。
+
+> 实现要点：把「试 `import webview` + 探测 WebView2 运行时 + 缺则 `os.startfile` 回退」收敛进冻结入口 shim 的最外层（`main()` 之外）；无头冒烟用 `<APP>_NO_SHELL=1` 这条开关兜底，CI 与“壳不可用”两条路径共用。这样壳的缺失被挡在业务逻辑之前，任何一层炸掉都只退到浏览器、不闪退。
 
 ## 冻结构建中的静态资源与数据目录
 
@@ -117,7 +147,7 @@ a = Analysis(['src/main.py'],
 
 ## 入口加固：双击用户防"闪退"（真实事故沉淀）
 
-面向双击用户的交付，冻结入口必须加保护壳（nanobot 0.5.0 真实翻车：8765 被 Docker Desktop 占用 → `address is already in use` → Exit(1) → 控制台毫秒关闭，用户只见"闪退"）：
+面向双击用户的交付，冻结入口必须加保护壳（真实事故沉淀：默认端口 8765 被容器类常驻软件占用 → `address is already in use` → Exit(1) → 控制台毫秒关闭，用户只见"闪退"）：
 
 1. **端口回退**：无参启动（双击场景）先探测默认端口，被占则自动改用下一个空闲端口并把 `--port <free>` 传给应用 CLI；
 2. **崩溃可见化**：所有失败路径写 `webui-errors.log`（EXE 同级 + `%LOCALAPPDATA%\<App>\` 兜底），交互终端下 `pause` 等用户按键——**绝不让窗口静默消失**；
@@ -181,7 +211,7 @@ def main() -> None:
 
 > 现象离根因远，按下面顺序逐条对照，别先怀疑 spec。
 
-1. **EXE 旁多出 `<app>.exe.WebView2` 目录**（#1071）：WebView2 用户数据目录默认落在 EXE 旁；若目标是免管理员安装到只读目录，源码里**显式设 `webview.start(storage_path=...)`** 指向用户可写目录（`%LOCALAPPDATA%\<App>`），冻结态拿不到应用名时更要显式指定（该参数 v6.1+ 支持，见 01 版本差异表）。
+1. **EXE 旁多出 `<app>.exe.WebView2` 目录**（#1071）：WebView2 用户数据目录默认落在 EXE 旁；若目标是免管理员安装到只读目录，源码里**显式设 `webview.start(storage_path=...)`** 指向用户可写目录（`%LOCALAPPDATA%\<App>`），冻结态拿不到应用名时更要显式指定（该参数 v6.1+ 支持，见 01 版本差异表；**注意 `storage_path` 是 `webview.start()` 的专属参数，`create_window()` 不接收它**——本机 6.2.1 签名实测：`create_window` 与 `Window.__init__` 均无此形参，按“建窗时设”的直觉传参会 `TypeError`，只能在 `webview.start(storage_path=...)` 处指定）。
 2. **`WebView2Loader.dll` 加载失败 0x8007007E**（#1078）：多为 `Path` 环境变量顺序问题、arm64/x64 架构错配，或用 Microsoft Store 版 Python 起冻结包。查 `os.environ['Path']` 与 `edgechromium.py` 的 DLL 加载顺序，确认目标机架构与构建架构一致。
 3. **Vite/Vue 前端打包**（#1245）：开发期 `create_window` 指向 vite dev URL；发布期先 `vite build` 把 `dist/` 打进包，用相对路径让 pywebview 自动起内置 HTTP server（相对 URL 默认走 server，`file://` 需显式启用 `ALLOW_FILE_URLS`）。
 

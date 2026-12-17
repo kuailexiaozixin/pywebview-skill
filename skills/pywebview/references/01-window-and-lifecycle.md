@@ -209,7 +209,7 @@ Windows pywebview 通常使用 Edge WebView2。项目启动器检查常见安装
 | Cookie 管理 | 不直接支持 | `window.get_cookies()`（无参，见 04） |
 | `start(private_mode=)` | 不支持 | 支持 |
 | `start(storage_path=)` | 不支持 | v6.1+ 支持 |
-| `easy_drag` | 不支持 | v6.3+（以实测探针为准） |
+| `easy_drag` | 不支持 | v6.2+（本机 6.2.1 实测：`create_window` 默认 `True`，6.2.1 即有，非 v6.3+） |
 
 新项目使用 6.x；依赖声明保持 `pywebview>=5.0`。先决条件核验：`importlib.metadata.version("pywebview")`（模块本身无 `__version__` 属性，读它报 AttributeError）。
 
