@@ -34,7 +34,7 @@
   ```
 
   要点：`window.events.loaded` 是 `Event` 实例，`+=` 是订阅回调（`__iadd__`），`wait(timeout)`/`is_set()` 可直接调；回调在独立线程触发（`event.py` 里 `Event.set()` 起线程执行回调），所以主工作线程用 `threading.Event` 转一手再 `wait` 最稳。无头环境拿不到 `loaded` 时降级 DOM 法，别硬等。
-- 需在**有窗口会话**运行（本地 Windows 桌面天然满足）；纯无界面 CI 应改用 headless 审计。无头截图可用 html2canvas（`evaluate_js` 注入页面内渲染 canvas 导出 PNG）。
+- 需在**有窗口会话**运行（本地 Windows 桌面天然满足）；纯无界面 CI 应改用 headless 审计。无头截图可用 html2canvas（`evaluate_js` 注入页面内渲染 canvas 导出 PNG）——库以 `scripts/html2canvas.min.js` 随技能离线分发（官方 1.4.1、MIT），`ui_window_verify.py` 的 `_html2canvas_lib()` 读取它；pywebview 的 `evaluate_js` 不等 Promise，脚本用全局变量 `window.__h2c` 承接 `toDataURL` 结果再轮询。若该 js 缺失，无头截图回退会失败（仅降级 DOM 法判空白，不影响主体检查）。
 
 ## 四个 UI 工具的分工与边界（防误用）
 
@@ -50,3 +50,5 @@
 ## 能力探针（升级回归）
 
 `scripts/pywebview_capability_probe.py`：仅依赖 `webview`（测试页用标准库 `http.server`），真实开窗验证 DOM API、drag-region、`load_css`、`window.state` 双向同步与变更订阅，并新增回调内求值计时、HWND/DPI、min_size 与 Region 读回断言；退出码 0 当且仅当全过。用于升级 pywebview 或更换运行环境后的能力核验，不是日常交付必跑门禁。
+
+- **坑（实测 6.2.1）**：脚本用 `webview.start(private_mode=True)`，pywebview 会在**当前工作目录**误建字面量目录 `%SystemDrive%/ProgramData/Microsoft/Windows/Caches`（环境变量未展开，库行为非本脚本 bug；直接 `start(private_mode=True)` 即可复现）。脚本已内置 `_cleanup_private_mode_dir()` 在结束时删除该空目录树——仅当整棵树无任何文件时才删，避免误删用户数据。自写脚本若也用 `private_mode=True`，应同样在运行后清理，或改用非 private 模式。

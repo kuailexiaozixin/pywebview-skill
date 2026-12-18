@@ -19,10 +19,12 @@
 import ctypes
 import ctypes.wintypes as wt
 import logging
+import shutil
 import socket
 import sys
 import threading
 import time
+from pathlib import Path
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("demo")
@@ -306,6 +308,24 @@ def verify(window: webview.Window):
         window.destroy()
 
 
+def _cleanup_private_mode_dir() -> None:
+    """pywebview 6.x private_mode 会在 cwd 误建字面量目录 %SystemDrive%/\n
+    ProgramData/Microsoft/Windows/Caches（环境变量未展开）。仅当该目录树
+    确认为空时删除，绝不触碰真实系统盘同名路径。"""
+    stray = Path.cwd() / "%SystemDrive%"
+    try:
+        if not stray.is_dir():
+            return
+        # 递归确认整棵树无任何文件后再删，避免误删用户数据。
+        if any(p.is_file() for p in stray.rglob("*")):
+            log.warning("stray %%SystemDrive%% dir has files; skip cleanup")
+            return
+        shutil.rmtree(stray)
+        log.info("cleaned stray private-mode dir: %s", stray)
+    except OSError as e:
+        log.debug("stray dir cleanup skipped: %s", e)
+
+
 def main() -> int:
     threading.Thread(target=run_server, daemon=True).start()
     if not wait_port(PORT):
@@ -319,6 +339,7 @@ def main() -> int:
         min_size=(40, 40), js_api=ProbeApi(),  # 真实启用 drag-region + 形态切换场景
     )
     webview.start(verify, window, private_mode=True)
+    _cleanup_private_mode_dir()
 
     ok = all(passed for _, passed, _ in RESULTS) and len(RESULTS) >= 18
     print(f"RESULT_COUNT={len(RESULTS)}", flush=True)
