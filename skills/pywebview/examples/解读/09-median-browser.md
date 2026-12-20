@@ -5,6 +5,8 @@
 > 项目本体：[../median-browser/](../median-browser/)　|　项目 README：[../median-browser/README.md](../median-browser/README.md)
 > 上游：[`djbadboy-56959566-qq-com/soft`](https://github.com/djbadboy-56959566-qq-com/soft/tree/main/median-browser) 的 `median-browser/` 子树（monorepo 子树快照，经 `sync_upstream.py` 三段式同步；pinned 以 manifest 为准）
 > 授权说明：项目自称对齐 GPL-3.0 的 bi-box/Median、又写「仅供个人学习、禁止商用」，license 声明不清；**本篇只借鉴机制思路、不复制其代码**，所有拓展方案均为本地独立实现。
+>
+> **官方 WebView2 文档锚点**：本篇涉及的底层机制（网络请求拦截 [WebResourceRequested](../../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/webresourcerequested.md)、[线程模型](../../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/threading-model.md)、[安全模型](../../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/security.md)、[进程模型](../../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/process-model.md)、[用户数据文件夹](../../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/user-data-folder.md)、[分发模式](../../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/distribution.md)）以本技能同步的微软官方文档为准、本篇不重复其内容；这里只做「median 怎么用 vs pywebview 怎么借鉴」的对照，并标注官方对某些做法的边界判断（如 WebResourceRequested 官方定位为 low-level 最后手段）。
 
 ## 目录
 
@@ -231,7 +233,7 @@ tabs[0].evaluate_js("window.onMessage('...')")
 
 **median 怎么做**：`logic.rs:68-120` 的 `AdRules`  parses ABP `||域名^`、hosts、`##` 元素隐藏三类规则；`blocks(url)`（`logic.rs:87`）对 host 逐层剥父域匹配 `domains`，再对 URL 小写做子串匹配；`hide_selectors_for(url)`（`logic.rs:106`）按域名挑元素隐藏选择器、截 400 条上限；订阅源是 EasyList China（`data.rs:290`）。拦截发生在 WebView2 子资源请求事件，元素隐藏靠注入 CSS。
 
-**pywebview 借鉴**：规则解析是纯 Python（把 `HashSet` 换 `set`、父域剥层照搬），实测 3 项通过（父域 `sub.ads.example.com` 命中、精确域命中、正常页不误拦）；元素隐藏用 `evaluate_js` 注入 `style.display='none'`，真实窗口实测 2 个广告元素全部隐藏通过。子资源拦截在 pywebview 侧比 WebView2 事件弱——可用 CDP `Network.setBlockedURLs`（技能 pywebview-mcp 已有 CDP 通道）或退而求其次只做元素隐藏。**纪律**：拦截判定放 Python、展示层隐藏放 JS，规则文本（易变）不写死进技能。
+**pywebview 借鉴**：规则解析是纯 Python（把 `HashSet` 换 `set`、父域剥层照搬），实测 3 项通过（父域 `sub.ads.example.com` 命中、精确域命中、正常页不误拦）；元素隐藏用 `evaluate_js` 注入 `style.display='none'`，真实窗口实测 2 个广告元素全部隐藏通过。子资源拦截在 pywebview 侧比 WebView2 事件弱——可用 CDP `Network.setBlockedURLs`（技能 pywebview-mcp 已有 CDP 通道）或退而求其次只做元素隐藏。**纪律**：拦截判定放 Python、展示层隐藏放 JS，规则文本（易变）不写死进技能。**官方边界**：微软把 `WebResourceRequested` 定位为 low-level 最后手段，能用简单 API（Basic Authentication / 常规导航 / Cookie / UA）就别用它；广告拦截正是它适用的「需要改响应」场景，官方对拦截/覆盖/自定义请求的完整做法与注意（虚拟主机名不支持该事件）见 [WebView2 官方网络请求文档](../../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/webresourcerequested.md)。
 
 ### 8.2 下载中心（B 类，逻辑可移植）
 

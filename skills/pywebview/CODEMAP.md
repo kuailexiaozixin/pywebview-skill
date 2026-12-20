@@ -159,13 +159,9 @@ pywebview/                    ← 上游快照根目录
 │   └── smoke_test/          打包后冒烟测试（含完整 webview/ 包镜像）
 │
 ├── examples/                 官方 mini 示例（60 个单文件脚本 + flask_app/ + todos/）
-├── docs/                     官方文档源（VuePress Markdown，构建产物已剔除）
-│   ├── guide/              使用者文档（发布在 pywebview.flowrl.com）
-│   ├── api/                API 参考
-│   ├── blog/               版本公告（pywebview3/5/6）
-│   ├── examples/           示例文档
-│   └── contributing/       库作者文档（开发流程 / 提 bug / 发版）
 └── ...
+
+> 官方文档（`pywebview/docs/` 与 WebView2 官方文档）不是源码模块、不在此路由；由 SKILL.md 工作流按问题直接导航。
 ```
 
 ---
@@ -753,40 +749,10 @@ todos/
 
 ---
 
-### 7.3 `pywebview/docs/` — 官方文档源
-
-**主要是使用者文档**（发布在 pywebview.flowrl.com），仅 `contributing/` 是给库贡献者的。按使用场景排序：
-
-| 文件 | 实际覆盖内容 | 适用场景 |
-|---|---|---|
-| `docs/guide/architecture.md` | 4 种骨架决策（内置 server + JS API / 自己 WSGI / HTML 字符串 / 远程 URL）；backend logic 放哪（`start(func)` / 事件 handler / 独立线程）；每种的最佳场景 | **选应用骨架时必读** |
-| `docs/guide/security.md` | 安全模型 3 层：①哪些页面拿到 JS API（origin 白名单 + 导航后 token 重置）②API 里能调什么（`@_protected` 方法不出现在 JS 侧）③调用如何认证（per-document token）；不可防护面（第三方脚本 / 本地 HTTP 无 auth） | **决定暴露多少 API + 怎么设 ALLOWED_ORIGINS** |
-| `docs/guide/interdomain.md` | 跨域 js_api 规则：origin 匹配细节 / redirect 处理 / 非 HTTP 文档授权 / Punycode 边界 | 多源应用 |
-| `docs/guide/freezing.md` | PyInstaller / cx_Freeze / Py2App：`--hidden-import` 规则、`--collect-all` 平台后端、`sys._MEIPASS` 路径解析 | **打包时翻** |
-| `docs/guide/web_engine.md` | WebView2 / WebKit / Edge / QtWebEngine 特性矩阵、版本要求、性能差异 | **选 backend 时翻** |
-| `docs/guide/usage.md` | 快速入门（create_window 最小用法 / 多窗口 / 事件 / js_api 基本模式） | 起步阶段 |
-| `docs/guide/debugging.md` | DevTools（`debug=True` / 远程端口）/ 日志（`PYWEBVIEW_LOG=DEBUG`）/ 常见问题排查 | 排查异常 |
-| `docs/guide/faq.md` | 高频问题（Qt+Wayland 崩溃 / Android 多窗口限制 / `evaluate_js` 返回 None 的三种原因） | 排查异常 |
-| `docs/guide/dom.md` | DOM API 使用指南：`get_elements` / 事件绑定 / 属性修改 / 创建删除 | 写 DOM 操作 |
-| `docs/guide/migration.md` | 3→4→5→6 破坏性变更清单 | 升级依赖时 |
-| `docs/guide/installation.md` | 安装 + 各平台依赖（WebView2 runtime / pythonnet / PySide6） | 搭环境 |
-| `docs/api/README.md` | 完整 API 参考（每个方法参数 / 返回值 / 异常） | 查签名 |
-| `docs/blog/pywebview6.md` | v6 变更说明（新事件 / 安全模型 / 弃用列表） | 确认 API 是否 deprecated |
-| `docs/contributing/development.md` | 库作者：开发环境搭建 / 测试运行 | 仅贡献时 |
-
-**使用路径**：
-- 新应用 → `architecture.md`（选骨架）→ `usage.md`（起步）→ `security.md`（暴露面）
-- 排查 bug → `faq.md` + `debugging.md`
-- 打包 → `freezing.md`
-- 选后端 → `web_engine.md`
-- 贡献库 → `contributing/`
-
----
-
 ## 维护说明
 
 - 本文件在技能根目录，`sync_upstream.py` 整体替换 `pywebview/` 目录时**不触及本文件**。
 - 上游大版本（新增 `platforms/` 子目录、改名、拆包）时手动更新 §1 和 §2。
 - 新增 examples/ 项目时在 §6 补行。
 - 上游新增 `examples/*.py` 或 `tests/test_*.py` 时检查 §7 是否需补条目（通常不需——命名规律一致）。
-- `docs/` 内容随上游版本迭代；若某文档被重命名/删除，更新 §7.3 对应行。
+- 官方文档（`pywebview/docs/`、WebView2 官方文档）不是源码模块、不在此路由；由 SKILL.md 工作流按问题导航。

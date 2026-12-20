@@ -1,6 +1,6 @@
 # StellarHub 深度解读
 
-> 这是 8 个示例中**复杂度与工程化程度最高**的一个，是全库的"高阶参考"。它把 pywebview 推到生产级：三类窗口、有序且防冻结的 `evaluate_js` 线程池、Win32/CoreWebView2 逃逸、启动画面跨进程交接、单实例、内存优化。理解它，等于理解 pywebview 桌面应用在 Windows 上能做到的边界。
+> 这是各示例中**复杂度与工程化程度最高**的一个，是全库的"高阶参考"。它把 pywebview 推到生产级：三类窗口、有序且防冻结的 `evaluate_js` 线程池、Win32/CoreWebView2 逃逸、启动画面跨进程交接、单实例、内存优化。理解它，等于理解 pywebview 桌面应用在 Windows 上能做到的边界。它绕不开的底层约束（多进程模型、UI 线程消息泵、闲置 WebView 内存管理）以微软官方文档为准：[进程模型](../../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/process-model.md)、[线程模型](../../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/threading-model.md)、[性能最佳实践](../../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/performance.md)，本篇只讲 StellarHub 的源码级做法、不重复官方内容。
 > 项目本体：[../StellarHub/](../StellarHub/)　|　项目 README：[../StellarHub/README.md](../StellarHub/README.md)
 > 上游：[`estebanarosemena/StellarHub`](https://github.com/estebanarosemena/StellarHub) @ `4ca400d`（上游完整快照）
 

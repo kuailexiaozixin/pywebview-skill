@@ -287,6 +287,11 @@ def plan_downgrades(specs: list[str], tee: Tee) -> list[tuple[str, str, str]]:
 
 # ------------------------------------------------------------------ WebView2
 def check_webview2() -> bool:
+    """探测 Evergreen WebView2 Runtime 是否已安装（缺则窗口一闪即退/空白）。
+    注册表键与安装路径对应微软官方文档的「检测 Runtime 是否已安装」；
+    两种分发模式（Evergreen 常青 / Fixed Version 定版）与随包文件见
+    docs/Microsoft Edge WebView2 Runtime/concepts/distribution.md。
+    """
     if sys.platform != "win32":
         return True
     key = r"SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"

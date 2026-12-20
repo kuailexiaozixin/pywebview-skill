@@ -1,6 +1,6 @@
 # pywebview-mcp 深度解读（外部验证工具）
 
-> 这是 8 个示例中**唯一"非应用"条目**——它不是 pywebview 应用，而是一个 FastMCP 服务器，让 AI agent 观察/驱动/调试一个**正在运行**的 pywebview 桌面窗口，且**零改 app 源码**。它补齐了 examples/ 缺失的"运行时 UI 端到端验证"面，与 [SKILL.md](../../SKILL.md) 阶段 9 的 pytest/smoke_test（守逻辑回归）互补——它守"真实窗口"。
+> 这是各示例中**唯一"非应用"条目**——它不是 pywebview 应用，而是一个 FastMCP 服务器，让 AI agent 观察/驱动/调试一个**正在运行**的 pywebview 桌面窗口，且**零改 app 源码**。它补齐了 examples/ 缺失的"运行时 UI 端到端验证"面，与 [SKILL.md](../../SKILL.md) 阶段 9 的 pytest/smoke_test（守逻辑回归）互补——它守"真实窗口"。
 > 项目本体：[../pywebview-mcp/](../pywebview-mcp/)　|　项目 README：[../pywebview-mcp/README.md](../pywebview-mcp/README.md)
 > 上游：[`com55/pywebview-mcp`](https://github.com/com55/pywebview-mcp) @ `0da11a2`（上游完整快照）
 

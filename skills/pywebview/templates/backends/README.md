@@ -1,6 +1,6 @@
 # backends — 专属路线模板（独立存在）
 
-唯一通用主模板 `templates/web-desktop-source/src/main.py.tmpl` 只认下面这条 **MODE 约定**，
+唯一通用主模板 `templates/project-blueprints/src/main.py.tmpl` 只认下面这条 **MODE 约定**，
 与任何具体框架无关；框架专属写法全部收在本目录，每个后端子目录独立存在、互不引用。
 
 | 子目录 | MODE | `app` 形态 | 承载方式 | 依赖增量（{{BACKEND_DEPS}}） |

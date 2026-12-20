@@ -1,5 +1,5 @@
 ﻿# bootstrap_project.ps1 — 初始化 pywebview 桌面项目骨架
-# 生成 web-desktop-source 蓝图（通用主模板 + 可选后端专属模板，见 templates/backends/README.md）
+# 生成 project-blueprints 蓝图（通用主模板 + 可选后端专属模板，见 templates/backends/README.md）
 # 用法：bootstrap_project.ps1 -ProjectDir <dir> -AppName <name> [-Backend fastapi|flask|static] [-DevMode] [-PackageName <pkg>]
 # UTF-8 with BOM + CRLF
 
@@ -55,7 +55,7 @@ if ($PackageName -and $PackageName -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') {
 
 $scriptDir = Split-Path $MyInvocation.MyCommand.Path -Parent
 if (-not $BlueprintDir) {
-    $BlueprintDir = Join-Path $scriptDir "..\templates\web-desktop-source"
+    $BlueprintDir = Join-Path $scriptDir "..\templates\project-blueprints"
 }
 $BlueprintDir = Resolve-Path $BlueprintDir
 

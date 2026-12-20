@@ -1,6 +1,6 @@
 # 01 窗口创建与生命周期
 
-> 只记上游 `pywebview/docs/` 未覆盖的判断与陷阱；完整参数签名以 `pywebview/docs/api/README.md` 的 `webview.create_window` / `webview.start` / `Window events` 为准，本文件不重复抄录。
+> 只记上游 [pywebview 官方文档](../pywebview/docs/api/README.md) 未覆盖的判断与陷阱；完整参数签名以该 API 参考的 `webview.create_window` / `webview.start` / `Window events` 为准，本文件不重复抄录。窗口背后的 WebView2 进程模型与多实例内存开销见 [WebView2 官方进程模型](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/process-model.md)、生命周期与导航时序见 [WebView2 官方导航事件](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/navigation-events.md)。
 > 本地实证时点：pywebview 6.2.1，`D:\Python` 3.13.18；升级后用 `scripts/pywebview_capability_probe.py` 复核。
 
 ## 建窗与启动顺序（上游未强调的错误形态）

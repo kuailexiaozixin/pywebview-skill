@@ -11,7 +11,7 @@
 
 ## 打包入口与时序
 
-用冻结感知入口（pyinstaller 技能的通用模板 `templates/generic-desktop/src/main.py.tmpl`，MODE 三态 + `sys.frozen` 分叉；本技能 `templates/web-desktop-source/src/main.py.tmpl` 是源码运行版、无冻结分叉）：资源目录指向 `sys._MEIPASS`（只读），可写数据默认放 `sys.executable` 同级（EXE 旁）——安装位置由用户自定义、默认可写，程序数据一体、可整体搬移；仅当用户把程序装进只读目录时才改用 `%APPDATA%`。时序：先启动 Web 服务、绑定 `127.0.0.1`、等 HTTP 就绪再开窗；uvicorn `reload=False`；打包默认 `debug=False`（除非明确要 DevTools）。真实项目的 spec 与入口见 `examples/` 下 StellarHub/KLine 等。
+用冻结感知入口（pyinstaller 技能的通用模板 `templates/generic-desktop/src/main.py.tmpl`，MODE 三态 + `sys.frozen` 分叉；本技能 `templates/project-blueprints/src/main.py.tmpl` 是源码运行版、无冻结分叉）：资源目录指向 `sys._MEIPASS`（只读），可写数据默认放 `sys.executable` 同级（EXE 旁）——安装位置由用户自定义、默认可写，程序数据一体、可整体搬移；仅当用户把程序装进只读目录时才改用 `%APPDATA%`。时序：先启动 Web 服务、绑定 `127.0.0.1`、等 HTTP 就绪再开窗；uvicorn `reload=False`；打包默认 `debug=False`（除非明确要 DevTools）。真实项目的 spec 与入口见 `examples/` 下 StellarHub/KLine 等。
 
 ## pywebview hooks 与平台后端 hidden-import
 
@@ -37,7 +37,7 @@ CEF 后端（`cefpython3`）仅支持到 Python 3.9，现代 Python（≥3.10）
 
 ## Windows WebView2 运行时
 
-Windows 上 pywebview 默认走 Edge WebView2。目标机若无 WebView2 Runtime，交付说明要给出微软 Evergreen Runtime 安装方式。**不要在用户不知情时静默安装软件**；是否随包捆绑、来源与许可都写进交付文档，无离线需求时优先引导用户装官方件。
+Windows 上 pywebview 默认走 Edge WebView2。目标机若无 WebView2 Runtime，交付说明要给出微软 Evergreen Runtime 安装方式。**不要在用户不知情时静默安装软件**；是否随包捆绑、来源与许可都写进交付文档，无离线需求时优先引导用户装官方件。Evergreen 与 Fixed Version 两种分发模式的取舍、随包文件清单、UDF 生命周期见 [WebView2 官方分发文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/distribution.md) 与 [UDF 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/user-data-folder.md)。
 
 注册表探测模式（仅用于有明确离线安装策略时）：
 

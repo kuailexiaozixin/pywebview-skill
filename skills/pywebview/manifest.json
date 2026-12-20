@@ -128,6 +128,14 @@
         ".gitignore"
       ],
       "_note": "跨栈对照案例（Rust 原生 Win32 + webview2-com 直连 WebView2，非 pywebview 应用）：monorepo 子树走三段式同步；保留全部源码/文档/图标/构建脚本（供源码级解读），仅剔除 VCS 元文件"
+    },
+    "webview2-docs": {
+      "media": [
+        "*.png",
+        "*.vsdx",
+        "**/*-images/*"
+      ],
+      "_note": "Microsoft 官方 WebView2 文档（MicrosoftDocs/edge-developer 的 microsoft-edge/webview2 子树）：三段式同步 .md 正文 + .yml(TOC/API 元数据)，剔除全部 png 截图与 vsdx 图源（图片链接随正文保留但本地无图，正文文字才是参考值）"
     }
   },
   "sources": [
@@ -216,6 +224,17 @@
         "release_sha256": "f13b5bb2aec01f31f71195a8cb837a5d216be091866d5b7845e36a48757fb31a"
       },
       "_note": "跨栈对照案例：非 pywebview 应用、无 Python 依赖；Rust 原生 WebView2 实现，仅作 WebView2 能力边界与原生外壳对照，勿复用代码。license 声明不清，仅作内部参考、不外发代码。release 块：从 README 引用的 Releases 页+version.txt 自动同步最新 EXE（SHA256 校验），随源码同步一并落盘。"
+    },
+    {
+      "id": "webview2-docs",
+      "local_dir": "docs/Microsoft Edge WebView2 Runtime",
+      "repo": "MicrosoftDocs/edge-developer",
+      "ref": "main",
+      "subpath": "microsoft-edge/webview2",
+      "pinned_sha": "0376a376213321284a5d5e3923679c0d0ba4d1fd",
+      "last_synced": "2026-12-20",
+      "snapshot_sha256": "9567a8b9050742b359e820d02d92c4b0f635e0895a2bd42df10e58129b9ba953",
+      "_note": "微软官方 WebView2 一手文档（concepts/how-to/get-started/reference/platforms/samples/release-notes）。pywebview 底下就是 WebView2，此源是查原生机制/API 边界/企业分发策略的权威依据；references 与解读不重复其内容、只引用。三段式同步，剔除图片。"
     }
   ]
 }

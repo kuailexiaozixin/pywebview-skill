@@ -1,6 +1,6 @@
 # 04 原生交互：对话框、菜单、拖放、下载、Cookie、托盘
 
-> 基础签名（`FileDialog`、`Menu`/`MenuAction`/`MenuSeparator`、`get_cookies`）以上游 api 文档为准；本文件只记上游未收录的勘误、语义细节与实现边界，均经 6.2.1 源码或内省核对。
+> 基础签名（`FileDialog`、`Menu`/`MenuAction`/`MenuSeparator`、`get_cookies`）以上游 [pywebview API 参考](../pywebview/docs/api/README.md) 为准；本文件只记上游未收录的勘误、语义细节与实现边界，均经 6.2.1 源码或内省核对。Cookie 等持久化数据所在的 WebView2 用户数据文件夹（位置、生命周期、卸载清理、多实例共享）见 [WebView2 官方 UDF 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/user-data-folder.md)。
 
 ## 对话框（含签名订正）
 

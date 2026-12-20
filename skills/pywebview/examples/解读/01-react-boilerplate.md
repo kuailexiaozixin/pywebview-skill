@@ -1,6 +1,6 @@
 # pywebview-react-boilerplate 深度解读
 
-> 本目录收录的 8 个示例中，这是**入门基准**——最精简的 pywebview + React 工程样板。它麻雀虽小，却把"Python 起窗、JS 消费、state 跨语言同步、打包跨平台"四件事的最小闭环走通。
+> 本目录收录的示例中，这是**入门基准**——最精简的 pywebview + React 工程样板。它麻雀虽小，却把"Python 起窗、JS 消费、state 跨语言同步、打包跨平台"四件事的最小闭环走通。
 > 项目本体：[../pywebview-react-boilerplate/](../pywebview-react-boilerplate/)　|　项目 README：[../pywebview-react-boilerplate/README.md](../pywebview-react-boilerplate/README.md)
 > 上游：[`r0x0r/pywebview-react-boilerplate`](https://github.com/r0x0r/pywebview-react-boilerplate) @ `355d559`（上游完整快照，可 `../../scripts/sync_upstream.py` 更新）
 

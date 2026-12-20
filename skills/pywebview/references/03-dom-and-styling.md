@@ -1,6 +1,6 @@
 # 03 DOM 操作与样式注入
 
-> 上游 `guide/dom.md` 与 `api/README.md` 已覆盖 DOM 元素 API 与 settings 字段签名；本文件只记：6.2.1 的实测默认值、实现级行为（外链到底谁在开）、日志读取时点与透明窗口的互斥条件。
+> 上游 [pywebview 官方 DOM 文档](../pywebview/docs/guide/dom.md) 与 [API 参考](../pywebview/docs/api/README.md) 已覆盖 DOM 元素 API 与 settings 字段签名；本文件只记：6.2.1 的实测默认值、实现级行为（外链到底谁在开）、日志读取时点与透明窗口的互斥条件。文档创建时注入脚本（`AddScriptToExecuteOnDocumentCreated` 等价）跨所有导航复用的风险见 [WebView2 官方安全文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/security.md)。
 > 本地实证时点：pywebview 6.2.1（探针 A1–A8/C1/C2 全过）。
 
 ## Python 侧 DOM（探针已断言）

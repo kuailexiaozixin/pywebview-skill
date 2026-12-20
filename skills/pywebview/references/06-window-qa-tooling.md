@@ -1,6 +1,6 @@
 # 06 原生窗口质检工具
 
-> 上游 `docs/` 无窗口质检内容（只有调试模式与 DevTools 说明）；本文件全为本技能实证。配套脚本：`scripts/ui_window_verify.py`、`scripts/ui_automate.py`、`scripts/pywebview_capability_probe.py`、`scripts/run_ui_verify.bat`。
+> 上游文档无窗口质检内容（只有调试模式与 DevTools 说明，见 [pywebview 官方调试文档](../pywebview/docs/guide/debugging.md) 与 [WebView2 官方性能文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/performance.md) 的 profiling 工具）；本文件全为本技能实证。配套脚本：`scripts/ui_window_verify.py`、`scripts/ui_automate.py`、`scripts/pywebview_capability_probe.py`、`scripts/run_ui_verify.bat`。
 > 本地实证时点：pywebview 6.2.1；质检脚本已对标准库 HTTP 页面跑通 `--no-shot` 模式（退出码 0）。
 
 ## 导入与启动陷阱

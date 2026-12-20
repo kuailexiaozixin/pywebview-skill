@@ -34,12 +34,12 @@ license: MIT
 
 ## 上游同步机制
 
-本技能的所有代码目录（`pywebview/`、`examples/*/`）是**上游快照**，通过 manifest 驱动的同步机制跟踪更新：
+本技能的代码目录（`pywebview/`、`examples/*/`）与两份官方文档（`docs/Microsoft Edge WebView2 Runtime`、`pywebview/docs`，后者随 pywebview-core 快照同步）是**上游快照**，通过 manifest 驱动的同步机制跟踪更新：
 
 ```
-manifest.json（逐 source 登记 + per-source exclude 规则；PPX 手工策展不登记、不随 sync；median-browser 为 monorepo 子树源、走三段式逐 blob 同步）
+manifest.json（逐 source 登记 + per-source exclude 规则；PPX 手工策展不登记、不随 sync；median-browser 与 webview2-docs 为 monorepo 子树源、走三段式逐 blob 同步）
     ↓
-scripts/sync_upstream.py（检测远端 HEAD vs pinned_sha → 下载 tarball → 排除 → 原子替换 → 更新 manifest）
+scripts/sync_upstream.py（检测远端 HEAD vs pinned_sha → 下载 tarball / 子树逐 blob → 排除 → 原子替换 → 更新 manifest）
     ↓
 scripts/track_upstream.py（三线漂移检测：远端 SHA / 功能代码锚点 / 快照指纹）
     ↓
@@ -60,7 +60,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 * `manifest.json` 的 `exclude` 列表在同步替换前剔除无用文件（.git/、CI 配置、文档构建产物、品牌素材），**不影响 pywebview 运行功能代码**
 
-* `CODEMAP.md`、`examples/解读/`（示例解读文档集：总索引 + 共性模式 + 逐条目的深度解读）、`SKILL.md`、`manifest.json`、`SYNCLOG.md` 是**自研编排文件**，绝不随上游替换；`references/` 下的自研文档（`01-window-and-lifecycle.md` ~ `06-window-qa-tooling.md`）与 `scripts/` 的 `ui_window_verify.py` / `ui_automate.py` / `pywebview_capability_probe.py` / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`web-desktop-source/` 唯一蓝图 + `backends/` 后端专属模板 + `shared/launcher.py` 启动引擎）同属自研内容，同样不随 `sync` 替换
+* `CODEMAP.md`、`examples/解读/`（示例解读文档集：总索引 + 共性模式 + 逐条目的深度解读）、`SKILL.md`、`manifest.json`、`SYNCLOG.md` 是**自研编排文件**，绝不随上游替换；`references/` 下的自研文档（`01-window-and-lifecycle.md` ~ `06-window-qa-tooling.md`）与 `scripts/` 的 `ui_window_verify.py` / `ui_automate.py` / `pywebview_capability_probe.py` / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`project-blueprints/` 项目蓝图 + `backends/` 后端专属模板 + `shared/launcher.py` 启动引擎）同属自研内容，同样不随 `sync` 替换；`docs/Microsoft Edge WebView2 Runtime` 是同步产物（微软官方文档）
 
 * 功能代码锚点（`track_upstream.py` 第 2 线）：`webview/__init__.py`、`webview/js/api.js`、`webview/platforms/edgechromium.py`、`webview/window.py` 必须存在
 
@@ -87,6 +87,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 2. [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) §线程模型 + §桥接通信 4 种模式
 3. `CODEMAP.md` §1 模块地图 + §3 不变式
 4. 想知道"pywebview 之下的 WebView2 原生层能做什么 / 桥接与安全面的裸形态"，读 [median-browser 对照解读](examples/解读/09-median-browser.md)（跨栈对照、非 pywebview 示例，仅作机制参照、勿复用代码）
+5. **权威一手依据**（两份官方文档，本技能只引用不复制）：WebView2 底层机制（进程/线程/安全/性能/分发/用户数据文件夹/版本）查 [WebView2 官方文档](docs/Microsoft%20Edge%20WebView2%20Runtime/index.md) 的 [concepts](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/developer-guide.md)；pywebview 自身用法（架构/安全/跨域/冻结/引擎/FAQ）查 [pywebview 官方文档](pywebview/docs/guide/architecture.md) 与 [API 参考](pywebview/docs/api/README.md)
 
 **打包部署时**：
 
@@ -108,7 +109,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 - **窗口装什么**：本地 HTML / 自己的服务 URL / 现成远程 URL / WSGI app → 定阶段 2 骨架
 - **前后端怎么连**：`js_api`（默认）还是 HTTP REST（前后端分离）；契约规模（方法数）
-- **平台范围**：Win / macOS / Linux 各要哪些 → 定后端与 extras
+- **平台范围**：Win / macOS / Linux 各要哪些 → 定后端与 extras（各平台 WebView 引擎特性矩阵见 [pywebview 官方引擎文档](pywebview/docs/guide/web_engine.md)）
 - **窗口形态**：普通窗口 / 无边框置顶 widget（`frameless`+`on_top`）/ 多窗口 / 托盘
 - **分发目标**：源码跑 / PyInstaller 单文件 / 安装器；是否随包带 WebView2 运行时
 - **进阶需求**：文件关联、单实例唤起、自动更新、远程调试端口
@@ -124,7 +125,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 - 定平台→定后端：Windows→WebView2(`edgechromium`)、macOS→Cocoa/WebKit、Linux→GTK/Qt；`gui=` 可强制
 - 装 extras：`[edgechromium]`/`[qt]`/`[gtk]`/`[ssl]`（本地 https 自签证书）/`[winui3]`（Win11，需 Py3.11+）
-- Windows 前置：WebView2 运行时缺失→「窗口一闪即退/空白」；检测/安装/随包分发见 [KLinePlayground](examples/KLinePlayground/) 的 `installer_source/`
+- Windows 前置：WebView2 运行时缺失→「窗口一闪即退/空白」；检测/安装/随包分发见 [KLinePlayground](examples/KLinePlayground/) 的 `installer_source/`。运行时两种分发模式（Evergreen 常青 / Fixed Version 定版）的取舍、随包文件清单见 [WebView2 官方分发文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/distribution.md)；各平台依赖安装见 [pywebview 官方安装文档](pywebview/docs/guide/installation.md)
 - 拉依赖/上游的网络诊断：直连→代理→顶 IP 逐级降级
 
 **判据**：`import webview` + `create_window("t","about:blank")` + `start()` 出一窗即环境 OK。
@@ -141,7 +142,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 | **多窗口（主面板 + 悬浮件）** | 常驻 widget、托盘唤起、形态切换 | 形态裁剪与首帧见 [03 DOM 与样式](references/03-dom-and-styling.md)；原生外壳见 [04 原生交互](references/04-native-interaction.md) |
 | **多进程（非阻塞 GUI）** | 后台重活在独立进程、GUI 不阻塞 | 官方 6.2 `multiprocess` 示例（独立进程 + 消息代理）；**不要 pickle Window**（#1384，见 [04 原生交互](references/04-native-interaction.md)） |
 
-- js_api vs REST：默认 js_api；纯前后端分离才走 REST（KLine）。
+- js_api vs REST：默认 js_api；纯前后端分离才走 REST（KLine）。四种应用骨架的取舍与业务逻辑放哪见 [pywebview 官方架构文档](pywebview/docs/guide/architecture.md)。
 - widget 型：`frameless + on_top + background_color`（littodoo）。
 - 拉起骨架：`scripts/bootstrap_project.ps1 -ProjectDir <dir> -AppName <name> -Backend <fastapi|flask|static>`（缺省 fastapi；各后端走同一套通用 `main.py`/`dev_main.py`，差异只在 `templates/backends/<name>/` 的专属 `app.py` 模板，契约见该目录 README）。static 无 HTTP 服务的窗口走 `WINDOW` 字典 + js_api；各后端共用同一条 MODE 约定（asgi/wsgi/static，见 `templates/backends/README.md`，通用 main.py 不感知框架名）
 
@@ -172,7 +173,7 @@ webview.start()
 
 - `webview.start(func, window)`：窗口就绪后回调（littodoo 用它装原生 helper）
 - `window.events.shown.wait()`：需同步等「首次显示」时（littodoo `on_loaded`）
-- 全事件集 `initialized/shown/loaded/before_load/closing/closed/minimized/...`（StellarHub 全订阅）
+- 全事件集 `initialized/shown/loaded/before_load/closing/closed/minimized/...`（StellarHub 全订阅）；导航类事件的标准时序与 navigation ID 见 [WebView2 官方导航事件文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/navigation-events.md)
 - `closing` handler `return False` → 取消关闭（AutoRewarder 关到托盘）
 - **首帧判据**：WebView2 冷启动有首绘延迟 → 页面铺遮罩、`loaded` 投递 `__bootDone()`、看门狗超时兜底；细则见 [03 DOM 与样式](references/03-dom-and-styling.md) 的首帧节
 
@@ -184,7 +185,7 @@ webview.start()
 - 每窗口一线程有序队列 + 超时/冻结检测（StellarHub `JsSender`）
 - 多锁分离 + 后台加载（AutoRewarder）
 
-**判据**：js_api 方法「启动后台任务立即返回」，结果**投递**回 JS，不在回调里同步求值。高频更新同 key 合并 + token 丢过期帧；卡住时先跑 `scripts/pywebview_capability_probe.py` 的回调计时项定性（6.2.1 实测毫秒级，互等是 4/5.x 的版本相关坑），细则见 [02 JS↔Python 桥接](references/02-js-python-bridge.md)。
+**判据**：js_api 方法「启动后台任务立即返回」，结果**投递**回 JS，不在回调里同步求值。高频更新同 key 合并 + token 丢过期帧；卡住时先跑 `scripts/pywebview_capability_probe.py` 的回调计时项定性（6.2.1 实测毫秒级，互等是 4/5.x 的版本相关坑），细则见 [02 JS↔Python 桥接](references/02-js-python-bridge.md)。**底层权威**：WebView2 依赖 UI 线程消息泵、阻塞它（如同步等待求值）会让事件与回调都不执行，异步事件需用 deferral 且异常时也要完成——见 [WebView2 官方线程模型](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/threading-model.md)。
 
 ### 阶段 7 · 安全（暴露面最小化）
 
@@ -192,12 +193,13 @@ webview.start()
 - 多源应用设 `webview.settings['ALLOWED_ORIGINS']`；`JS_API_MAX_DEPTH` 防递归
 - `load_url`/`load_html` 是 protected——防 XSS 换 URL 逃逸
 - （github 红线）凭证值不打印、不落库、不跨子任务传
+- **权威依据**：pywebview 三层安全模型（哪些页面拿 JS API / API 里能调什么 / 调用如何认证）见 [pywebview 官方安全文档](pywebview/docs/guide/security.md) 与 [跨域桥接](pywebview/docs/guide/interdomain.md)；WebView2 侧的「视所有网页内容为不可信、拒绝泛型代理、用 JSON 传消息、按 origin 调整设置、禁用非必需能力」见 [WebView2 官方安全文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/security.md)
 
 ### 阶段 8 · 文件 / 内容 / DOM
 
 - 文件对话框：`window.create_file_dialog(webview.FileDialog.OPEN/FOLDER/SAVE)`（**注意 6.x 枚举改名**，旧 `OPEN_DIALOG` 已 deprecate）
 - 切内容：`load_url`/`load_html`/`load_css`（`load_css` 不重载页面，适合切主题）
-- DOM 操控：`window.dom.get_elements(...)` / `.click()`（全走 evaluate_js）
+- DOM 操控：`window.dom.get_elements(...)` / `.click()`（全走 evaluate_js）；完整 DOM API 用法见 [pywebview 官方 DOM 文档](pywebview/docs/guide/dom.md)
 
 ### 阶段 9 · 自动化测试（在打包前把回归兜住）
 
@@ -220,7 +222,7 @@ webview.start()
 ### 阶段 10 · 打包与分发
 
 - PyInstaller：按平台 `.spec`（react-boilerplate 分平台 / AutoRewarder 标准+便携 / StellarHub Inno / KLine one-file）；`--collect-all` 平台后端；路径按 `sys.frozen`/`sys._MEIPASS` 分叉
-- **把 WebView2 运行时也随包分发**（KLine `installer_source/`）
+- **把 WebView2 运行时也随包分发**（KLine `installer_source/`）；Evergreen/Fixed 取舍与随包文件见 [WebView2 官方分发文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/distribution.md)，PyInstaller 冻结细则见 [pywebview 官方冻结文档](pywebview/docs/guide/freezing.md)
 - **许可证合规**：引入 AGPL 项目（如 PPX）注意强 copyleft
 - **PyInstaller 打包集成（pywebview 专属：后端 hidden-import / WebView2 / pythonnet / 冻结态路径 / sidecar / 窗口质检 / 构建隔离）见 [07 PyInstaller 集成](references/07-pyinstaller-intergration.md)**；通用打包原理与 Inno Setup 安装包制作按 [PyInstaller 官方文档](https://pyinstaller.org/en/stable/) 与 [Inno Setup 官方文档](https://jrsoftware.org/ishelp/) 取舍。
 - **构建隔离**：静态校验 → 版本三处同步 → 全新临时目录出包 → 安装包先落临时区再回拷 → 优雅退出（否则占用态 `WinError 5/32`）；见 [07](references/07-pyinstaller-intergration.md) 的构建隔离节。
@@ -228,7 +230,7 @@ webview.start()
 
 ### 阶段 11 · 调试与排障
 
-- `webview.start(debug=True)` 开 DevTools；`REMOTE_DEBUGGING_PORT` 外接 Playwright / Chrome DevTools
+- `webview.start(debug=True)` 开 DevTools；`REMOTE_DEBUGGING_PORT` 外接 Playwright / Chrome DevTools；调试手段与常见问题见 [pywebview 官方调试文档](pywebview/docs/guide/debugging.md) 与 [FAQ](pywebview/docs/guide/faq.md)；WebView2 性能瓶颈定位与工具见 [WebView2 官方性能文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/performance.md)
 - **`evaluate_js` 卡住**：`closing`/`destroy` 前后别调（窗口销毁时同步等待会挂），用 `run_js`（不取结果）或超时检测兜底（StellarHub）；普通回调里偶发卡 60 秒是 4/5.x 的版本相关坑，6.2.1 实测毫秒级，先用探针计时定性再改架构（见 [02 JS↔Python 桥接](references/02-js-python-bridge.md)）
 
 **主线**：需求分析 → 定后端 → 选骨架（含多窗口）→ 一个 js_api Controller → 4 模式选桥 → **投递而不求值** → 收敛安全暴露面 → **自动化测试兜底** → 按 `sys.frozen` 打包并随分发自检 → debug 排障。
