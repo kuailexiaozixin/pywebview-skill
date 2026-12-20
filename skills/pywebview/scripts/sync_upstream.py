@@ -260,16 +260,105 @@ def _readme_release_repo(readme: Path) -> str | None:
     return f"{m.group(1)}/{m.group(2)}" if m else None
 
 
-def sync_release_exe(src: dict, cfg: dict, *, check_only: bool = False) -> str:
-    """同步 monorepo 项目的最新发布 EXE（从 README 引用出发 + version.txt 校验 + SHA256 核对）。
-
-    流程：README 解析 releases repo（一致性锚点）→ 本地 version.txt 取 version/url/sha256/size
-    → releases API 按 tag 前缀确认 version 为最新 → 本地 EXE 命中版本+SHA256 则跳过
-    → 下载（浏览器 UA，GitHub release）→ 校验 SHA256 + size → 落盘。未引入任何第三方下载工具本体。
+def _sync_release_assets(src: dict, rel: dict, local_dir: Path, *, check_only: bool) -> str:
+    """release-assets 模式：从最新 release 的 tag 取版本、SHA256SUMS.txt asset 取各架构 EXE 的
+    SHA256，下载逐一校验后落盘。适用于无 version.txt、多架构 EXE、版本以 release tag 为准的仓库。
     """
+    sid = src["id"]
+    tag_prefix = rel.get("tag_prefix", "v")
+    # ① 最新稳定 release（按 tag 前缀 + 版本号排序，排除 draft/prerelease）
+    rels = _api_get(f"https://api.github.com/repos/{src['repo']}/releases?per_page=30")
+    if not isinstance(rels, list):
+        print(f"  [{sid}] 无法取得 releases 列表，跳过 EXE 同步")
+        return "failed"
+    candidates = []
+    for r in rels:
+        tag = r.get("tag_name", "")
+        ver = tag[len(tag_prefix):] if tag.startswith(tag_prefix) else ""
+        if ver and not r.get("draft") and not r.get("prerelease") \
+                and re.fullmatch(r"[0-9]+(\.[0-9]+)*", ver):
+            candidates.append((ver, r))
+    if not candidates:
+        print(f"  [{sid}] 未找到符合 tag 前缀 {tag_prefix} 的稳定 release")
+        return "failed"
+    version, latest = max(candidates, key=lambda x: tuple(int(n) for n in x[0].split(".")))
+    assets = {a["name"]: a for a in latest.get("assets", [])}
+    # ② SHA256SUMS asset：解析 filename -> sha256
+    sum_name = rel.get("checksum_asset", "SHA256SUMS.txt")
+    # asset 名可能带版本前缀（如 ZZZ-v2.3.3-SHA256SUMS.txt），按后缀匹配更稳
+    sum_asset = assets.get(sum_name) or next(
+        (a for n, a in assets.items() if n.endswith(sum_name)), None)
+    if not sum_asset:
+        print(f"  [{sid}] release 缺少 {sum_name}，跳过 EXE 同步")
+        return "failed"
+    req = urllib.request.Request(sum_asset["browser_download_url"],
+                                 headers={"User-Agent": "pywebview-sync/1.0"})
+    try:
+        sums = {}
+        for line in urllib.request.urlopen(req, timeout=DOWNLOAD_TIMEOUT).read().decode("utf-8", "replace").splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and re.fullmatch(r"[0-9a-fA-F]{64}", parts[0]):
+                sums[parts[-1]] = parts[0].lower()
+    except Exception as e:
+        print(f"  [{sid}] {sum_name} 下载/解析失败: {type(e).__name__}")
+        return "failed"
+    # ③ 逐架构：算文件名、取 URL、校验本地、下载落盘
+    fmt = rel.get("exe_name_format", "ZZZ-v{version}-win-{arch}.exe")
+    arches = rel.get("architectures", ["x64", "x86", "arm64"])
+    names = [fmt.format(version=version, arch=a) for a in arches]
+    already = all((local_dir / n).is_file()
+                  and hashlib.sha256((local_dir / n).read_bytes()).hexdigest() == sums.get(n, "")
+                  for n in names if n in sums)
+    if already and len([n for n in names if n in sums]) == len(names):
+        print(f"  [{sid}] EXE 已是最新 (v{version}, {len(names)} 架构 SHA256 匹配)")
+        return "up-to-date"
+    if check_only:
+        print(f"  [{sid}] EXE 需更新 -> v{version}")
+        return "stale"
+    synced, failed = [], []
+    for name in names:
+        want_sha = sums.get(name)
+        asset = assets.get(name)
+        if not want_sha or not asset:
+            failed.append(name)
+            print(f"  [{sid}] {name} 无 SHA256 或无 asset，跳过")
+            continue
+        req = urllib.request.Request(asset["browser_download_url"],
+                                     headers={"User-Agent": "pywebview-sync/1.0"})
+        try:
+            data = urllib.request.urlopen(req, timeout=DOWNLOAD_TIMEOUT).read()
+        except Exception as e:
+            failed.append(name)
+            print(f"  [{sid}] {name} 下载失败: {type(e).__name__}")
+            continue
+        if hashlib.sha256(data).hexdigest() != want_sha or not data.startswith(b"MZ"):
+            failed.append(name)
+            print(f"  [{sid}] {name} SHA256/PE 校验不符，丢弃")
+            continue
+        (local_dir / name).write_bytes(data)
+        synced.append(name)
+    # 删除旧版本 EXE（按 exe_glob，保留本版本）
+    for old in local_dir.glob(rel.get("exe_glob", "")):
+        if old.name not in names:
+            old.unlink()
+    ok = not failed
+    if ok:
+        commit_manifest(src, {"release": {**rel, "release_version": version,
+                                          "release_sha256": ",".join(f"{n}:{sums[n]}" for n in names)}})
+        append_synclog(f"| {date.today()} | {sid} | release-exe | v{version} | {len(synced)} 架构 |")
+    print(f"  [{sid}] EXE {'同步完成' if ok else '部分失败'} (v{version}, {len(synced)}/{len(names)} 架构)")
+    return "synced" if ok else "failed"
+
+
+def sync_release_exe(src: dict, cfg: dict, *, check_only: bool = False) -> str:
+    """同步项目的最新发布 EXE。version-file 模式（version.txt 清单）与
+    release-assets 模式（最新 tag + SHA256SUMS.txt）按 release.mode 分流。"""
     rel = src.get("release")
     if not rel:
         return "skipped"
+    if rel.get("mode") == "release-assets":
+        return _sync_release_assets(src, rel, SKILL_ROOT / src["local_dir"], check_only=check_only)
+    # 以下为 version-file 模式（原 median-browser 机制，保留兼容）
     sid = src["id"]
     local_dir = SKILL_ROOT / src["local_dir"]
 
@@ -376,6 +465,10 @@ def latest_sha(repo: str, ref: str) -> str | None:
                     return refs[f"refs/tags/{ref}"]
         except (OSError, subprocess.SubprocessError):
             pass
+    # git 协议在网络受限/连接重置时不可靠；GitHub API 后备（同一事实源，token 由 _inject 注入）。
+    d = _api_get(f"https://api.github.com/repos/{repo}/commits/{ref}")
+    if isinstance(d, dict) and d.get("sha"):
+        return d["sha"]
     return None
 
 
@@ -684,15 +777,18 @@ def main() -> None:
             continue
         if src.get("subpath"):
             status = sync_subtree(src, cfg, force=bool(force_ids), check_only=args.check)
-            results.append((src_id, status))
-            # 发布 EXE 同步作为子树源的后置步骤：--check 只读检测，同步模式才落盘。
-            # check_only 下源码可能尚未落盘（version.txt 缺失），此时跳过 EXE 检测。
-            if src.get("release") and (not args.check or (SKILL_ROOT / src["local_dir"] / src["release"]["version_file"]).is_file()):
-                exe_status = sync_release_exe(src, cfg, check_only=args.check)
-                results.append((f"{src_id}-exe", exe_status))
         else:
             status = sync_one(src, cfg, force=bool(force_ids), check_only=args.check)
-            results.append((src_id, status))
+        results.append((src_id, status))
+        # 发布 EXE 同步作为后置步骤，两种通道皆可配 release。
+        # version-file 模式 check_only 需 version.txt 已落盘；release-assets 模式不依赖本地文件。
+        if src.get("release"):
+            vf = src["release"].get("version_file")
+            ready = src["release"].get("mode") == "release-assets" or not args.check \
+                or (vf and (SKILL_ROOT / src["local_dir"] / vf).is_file())
+            if ready:
+                exe_status = sync_release_exe(src, cfg, check_only=args.check)
+                results.append((f"{src_id}-exe", exe_status))
 
     print("=" * 50)
     for sid, st in results:
