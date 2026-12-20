@@ -1,4 +1,4 @@
-﻿{
+{
   "_comment": "pywebview 技能上游锁定清单。pywebview/、pywebview-react-boilerplate/ 与 examples/ 下各子目录为上游快照（禁止手改），scripts/sync_upstream.py 依据本文件检测并整体替换；exclude 列表在同步替换前剔除无用文件，不影响 pywebview 运行功能代码。SKILL.md / references/ 为自研编排文件，绝不随上游替换。例外：examples/PPX/ 为手工策展摘录（上游 pangao1990/PPX 内嵌恶意 dropper，仅取干净 ppx_py 框架包），不在此清单登记、不随 sync_upstream.py 同步。",
   "exclude": {
     "pywebview-core": {
@@ -225,13 +225,11 @@
         "exe_glob": "ZZZ-v*-win-*.exe",
         "exe_name_format": "ZZZ-v{version}-win-{arch}.exe",
         "architectures": [
-          "x64",
-          "x86",
-          "arm64"
+          "x64"
         ],
         "readme": "README.md",
         "release_version": "2.3.3",
-        "release_sha256": "ZZZ-v2.3.3-win-x64.exe:43c1974b2cdb89f48e33a65e027df248364a5d9712ca39310ab0e7cefff5db17,ZZZ-v2.3.3-win-x86.exe:0ab9f2b852d04306b935e5e1e13d16aaf87c36afec964740bf8c0421ca0f0538,ZZZ-v2.3.3-win-arm64.exe:b5f41a9736d2b914fa4651f944a4f3f346d7a73ac0ad802c15f31a2535505ab8"
+        "release_sha256": "ZZZ-v2.3.3-win-x64.exe:43c1974b2cdb89f48e33a65e027df248364a5d9712ca39310ab0e7cefff5db17"
       },
       "_note": "跨栈对照案例：非 pywebview 应用、无 Python 依赖；.NET Framework 4.8 + WPF + WebView2 实现，仅作 WebView2 能力边界与原生外壳对照，勿复用代码。独立仓库走常规 tarball 同步；release 块用 release-assets 模式：从最新 release 的 tag 取版本、SHA256SUMS.txt asset 取各架构 EXE 的 SHA256，下载校验后落盘。"
     },

@@ -11,3 +11,4 @@ examples/pywebview-react-boilerplate/
 .sync_upstream/
 __pycache__/
 *.py[cod]
+examples/ZZZ/
