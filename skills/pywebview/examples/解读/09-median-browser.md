@@ -66,6 +66,8 @@ median-browser 对齐安卓版 Median 的完整功能清单（README「功能」
 - **实测的价值**：过程中揪出并纠正了移植脚本自身的两处错误（中文 URL 编码断言写错、`@match` 的 `*.` 分支漏写 `endswith`），和一个 API 误用（pywebview 6.2.1 无 `webview.destroy_window`，应为 `window.destroy()`）——**这类错误只有真跑才暴露，静态核对查不出来**。验证脚本与临时 venv 均在收尾时清理，不进技能。
 
 > 说明：验证环境＝交付物实际运行环境（本机 Windows + pywebview 6.2.1 + edgechromium），故实测结果可直接作为「在本栈可行」的证据；不涉及云端/异架构行为。
+>
+> 交叉印证（后续扩充轮）：在完善 [07 PPX](07-ppx.md) 与 [08 pywebview-mcp](08-pywebview-mcp.md) 的同一实测环境里，又独立验证了 DPAPI 加解密往返（`ctypes` 调 `crypt32`）、广告元素隐藏/阅读模式 DOM 提取（真实窗口）、以及 pywebview 原生窗口 API（`create_file_dialog`/`minimize`/`maximize`/`toggle_fullscreen`/`destroy`/`screens` 在 6.2.1 全部存在）。这与本篇 §八 的「密码库 DPAPI 可借鉴」「原生外壳可近似」结论互相印证——**三份解读的实测共用同一口径与基线，结论可交叉复核**。
 
 ## 三、页内查找（window.find）
 

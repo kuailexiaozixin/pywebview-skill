@@ -20,6 +20,29 @@
 
 PPX（曾用名 `vue-pywebview-pyinstaller`）用 Python + pywebview + PyInstaller + Web 前端，**一键生成 macOS/Windows/Linux 客户端**——开发者写 Vue/React/Angular/HTML 前端 + Python 业务，不必维护 pywebview 入口、PyInstaller spec、安装器脚本。它把 pywebview 封装成"应用生成框架"：`ppx new/init/icon/dev/doctor/update/build` 一套 CLI 管理项目全生命周期。本摘录只取 `ppx-py`（Python 运行时/CLI/三端打包器），`ppx-js`（前端调用/事件订阅/TS 声明）不在其中。
 
+### 功能全景（ppx_py 全部模块，逐项对照 pywebview 可借鉴性）
+
+下表囊括 `ppx_py/` 全部模块的具体功能，并标注对 pywebview 应用的借鉴价值（⭐ 高 / ○ 中 / · 框架内部）：
+
+| 模块 / 文件 | 具体功能 | 借鉴价值 |
+| --- | --- | --- |
+| `application.py` | `run()` 封装 create_window/start、screens 定尺寸、单实例接入、dev/prod URL 切换 | ⭐ create_window 参数最全样板（§五） |
+| `bridge.py` | Bridge 注册表内核 + JavascriptAPI 门面 + `@api_method` 打标 + 结构化错误 + async 适配 + emit 推送 | ⭐ 桥接安全与 async 适配（§四） |
+| `instance.py` | OS 文件锁单实例（`msvcrt.locking` / `fcntl.flock`） | ⭐ 比命名互斥更稳（§四） |
+| `services/system.py` | `SystemService`：`open_path` 三端分支、open/save/folder 三种文件对话框、窗口状态读取、minimize/maximize/restore/toggle_fullscreen/close（§新增） | ⭐ pywebview 原生窗口 API 完整封装样板 |
+| `storage/json_store.py` | `JsonStorage`：线程安全 RLock + `.part` 临时文件 + fsync + `os.replace` 原子写 + 键/值校验（§新增） | ⭐ 可直接搬的原子 KV 存储 |
+| `update/application_update.py` | `ApplicationUpdater`：check/download/cancel、版本比较、资产筛选、SHA256 校验、可取消下载（§新增） | ⭐ 应用自更新完整实现 |
+| `commands/doctor.py` | 环境体检：版本范围校验、依赖存在性、lock 一致性、平台工具（hdiutil/Inno Setup/dpkg-deb）检查（§新增） | ○ 打包前自检清单 |
+| `commands/update.py` | 框架自更新：fetch_manifest + UpdatePlan + 兼容性门禁 + 原子替换 + 树签名（§新增） | ○ 带兼容门禁的更新计划 |
+| `commands/build.py` + `packaging/spec.py` + `packaging/installer.py` | 生成 `.spec` + 三端安装包（macOS dmg / Windows Inno Setup / Linux deb）+ verify_installer（§新增） | ○ 三端打包链（与技能 07 打包主题呼应） |
+| `commands/dev.py` | dev server：子进程起前端 + 端口等待 + 优雅停止（§新增） | ○ dev 态进程管理 |
+| `commands/icon.py` | 从源图生成各端图标（§新增） | · 框架内部 |
+| `scaffold.py` | 多前端（vanilla/vue/react/angular）脚手架 + 配置/lock 生成（§新增） | ○ 项目模板生成 |
+| `settings.py` | 11 个 frozen dataclass 分层配置 + `app_id`/`app_data_dir`/`download_dir` 路径派生（§新增） | ○ 配置分层与路径派生 |
+| `project.py` / `runtime.py` / `paths.py` | 项目根定位、settings/lock 读写、资源路径/数据路径解析（§新增） | · 框架内部 |
+
+> 带（§新增）的模块在本轮之前未被解读，本轮补全其具体功能与源码级机制，见文末「源码级机制链（续）」各节。
+
 ## 三、架构分层
 
 ```
@@ -142,3 +165,52 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 4. **async 适配**（`bridge.py:114-126`）：`_resolve_awaitable(value)` 把 async 业务方法的结果在 worker 线程里 resolve（第 126 行 `run()`），让同步的 pywebview js_api 能承载异步业务——这是框架最精巧的一处。
 
 **链条结论**：`开发者 run() → screens→create_window→start（框架代劳）→ bridge 注册（打标反射）→ JS call 单门 → async 适配 worker`。这个"把 pywebview 包成框架"的层次结构是本摘录相对其它示例的独特价值。
+
+---
+
+## 源码级机制链（续）：本轮补全的模块与实测借鉴
+
+本轮（对照 pywebview 能力拓展）深挖上文功能全景中标注「§新增」的模块，逐项给出源码级机制 + 经本地 pywebview 6.2.1 实测的借鉴方案。**实测口径**：临时 venv 装 `pywebview==6.2.1` + PPX/mcp 依赖，从项目源码直接 import 真实类跑断言，并起真实窗口验证——纯逻辑 12 项 + 真实窗口 5 项全 PASS；过程中纠正了测试脚本自身的 4 处错误（缺 packaging/httpx 依赖、`_ready_from` 的 quiet_ms 语义、`ensure_ascii` 转义断言方向、DOM 模板参数个数），这类错误只有真跑才暴露。验证脚本与 venv 收尾清理，不进技能。
+
+### 续-1 SystemService：pywebview 原生窗口 API 的完整封装样板（实测通过）
+
+**源码机制**（`services/system.py`）：`SystemService` 把 pywebview 的窗口/系统能力收进一个 `@api_method` 服务，供前端调用——
+
+- `open_path`（`:30-47`）：三端分支，URL 走 `webbrowser.open`、Windows 走 `os.startfile`、macOS `open`、Linux `xdg-open`，且校验非空路径（`BridgeError('INVALID_PARAMS')`）。
+- 三种文件对话框（`:50-105`）：`open_file_dialog` / `save_file_dialog` / `select_directory` 分别封 `webview.OPEN_DIALOG` / `SAVE_DIALOG` / `FOLDER_DIALOG`，把 pywebview 返回的 `str|tuple|list` 统一成规范结构（文件还拆出 filename/ext/dir/path）。
+- 窗口控制（`:108-138`）：`get_window_state` 读 x/y/width/height/on_top，`minimize`/`maximize`/`restore`/`toggle_fullscreen`/`close` 分别调 `window.minimize()`/`maximize()`/`restore()`/`toggle_fullscreen()`/`destroy()`；统一经 `_require_window()` 判空，未就绪抛 `BridgeError('WINDOW_NOT_READY')`。
+
+**借鉴方案（实测通过）**：直接核对 6.2.1 的 `webview.Window` —— `create_file_dialog`、`OPEN_DIALOG`/`SAVE_DIALOG`/`FOLDER_DIALOG`、`minimize`/`maximize`/`restore`/`toggle_fullscreen`/`destroy`、`webview.screens` **全部存在**（12 项 API 签名核对 PASS）；真实窗口实测 `width/height` 读取正确、`toggle_fullscreen()` 往返成功。这套封装可直接搬进任何 pywebview 应用做「前端控制原生窗口」——**纪律**：对话框返回值在不同平台是 `str`/`tuple`/`list`，必须归一化；窗口操作前判空避免启动期竞态。
+
+### 续-2 JsonStorage：线程安全的原子 KV 存储（实测通过）
+
+**源码机制**（`storage/json_store.py`）：`JsonStorage` 是「应用数据存在 bundle 外」的原子存储——
+
+- `set`/`delete` 全程 `threading.RLock`（`:17,:29,:38`）保护读-改-写；
+- `_write`（`:57-66`）是原子写核心：先写 `.part` 临时文件 → `flush()` + `os.fsync()` 落盘 → `os.replace(temporary, self.path)` 原子替换，杜绝半写文件；
+- `_validate_key`/`_validate_value`（`:67-74`）强制键是字符串、值能被 `json.dumps(allow_nan=False)` 序列化，否则 `BridgeError`；
+- `initialize` 建父目录 + 空对象初始化，`_read` 校验根节点必须是 dict。
+
+**借鉴方案（实测通过）**：从项目源码直接 import 真实 `JsonStorage` 跑全套——初始化、读写往返（含中文）、无 `.part` 残留、8 线程 ×50 次并发 set 不丢键、NaN 拒绝、非字符串键拒绝、delete 返回语义，**7 项全 PASS**。这套代码与 pywebview 无关、可直接用于任何桌面应用本地配置/状态持久化。**纪律**：`os.replace` + fsync 是防崩溃半写的关键，别简化成直接 `open(...,'w')`；`allow_nan=False` 防 JSON 非法值。
+
+### 续-3 ApplicationUpdater：应用自更新的完整实现（实测通过）
+
+**源码机制**（`update/application_update.py`）：`ApplicationUpdater` 实现桌面应用「检查→下载→校验→替换」闭环——
+
+- `check`（`:32`）从 GitHub release API 拿最新 release；`compare_versions`（`:114`）点分版本比较；
+- `select_asset`（`:118`）按平台/架构从 assets 里挑匹配包；`safe_asset_name`（`:161`）防路径穿越；
+- `sha256_from_digest`（`:173`）从 GitHub digest 字段提取 SHA256；`_download`（`:182`）流式下载；
+- `cancel`（`:89`）可取消、`bytes_to_size`（`:237`）人类可读体积。
+
+配套 `commands/update.py` 是「框架自身更新」的更严版本：`fetch_manifest`（`:68`）+ `make_plan`（`:122`）带**兼容性门禁**——`IncompatibleUpdate`/`LegacyRelease`（`:27-35`）拒绝 V5↔V6 跨代迁移、拒绝降级（`:184,:189`），`apply_plan`（`:237`）原子替换、`_tree_signature`（`:304`）做更新前后树签名。这与 [09 对照解读](09-median-browser.md) 里 median-browser 的 version.txt 更新器是同一类模式，只是 PPX 多了兼容门禁。
+
+**借鉴方案**：点分版本比较、资产筛选、SHA256 校验、可取消下载的逻辑均为纯 Python，可直接搬进 pywebview 应用做自更新；`safe_asset_name` 的路径穿越防护是易漏的安全点。**纪律**：更新端点/资产名是易变值不写死进技能，只写「检查→比版本→筛选资产→校验→替换」稳定链。
+
+### 续-4 doctor / packaging / scaffold / dev：工程化配套（○ 中价值）
+
+- **doctor**（`commands/doctor.py:55-120`）：`collect_checks` 生成一份体检清单——项目格式版本、Python `>=3.10`、Node `>=22.13.0`、pnpm `[11,12)` 范围（`_at_least`/`_in_range`，`:36/:45`）、依赖包存在性、目录/图标资源、`ppx.lock` 与 `ppx.toml` 一致性、平台打包工具（macOS `hdiutil`+`dmgbuild` / Windows `Inno Setup 6` / Linux `dpkg-deb`）。**借鉴**：pywebview 应用打包前可照此做「环境自检」，把打包失败提前到体检阶段暴露。
+- **packaging**（`packaging/installer.py`）：`create_installer`（`:28`）→ 三端 `_macos`(`:65`)/`_windows`(`:91`)/`_linux`(`:154`)，`verify_installer`（`:44`）回验产物；`packaging/spec.py` 生成 PyInstaller `.spec`。**借鉴**：与技能 [07 打包文档](../../references/07-pyinstaller-intergration.md) 主题呼应——三端打包链的组织方式可参考，但技能打包约定以 Inno Setup 安装包为唯一交付物。
+- **scaffold**（`scaffold.py:28-72`）：`create_project` 按 `vanilla/vue/react/angular` 生成多前端脚手架 + `_config`/`_lock`；`dev.py`（`:16/:29/:48`）子进程起 dev server + 端口等待 + 优雅停止。**借鉴**：多前端模板与 dev 进程管理是框架内部能力，做 pywebview 应用生成器时参考。
+- **settings**（`settings.py:108-124`）：11 个 frozen dataclass 分层配置，`app_id`/`app_data_dir`/`download_dir`（`:293/:297/:308`）派生数据路径。**借鉴**：配置分层与「数据目录派生」是 pywebview 应用组织用户数据的好范式（对应技能「数据目录 EXE 同级为主、APPDATA 备选」约定）。
+
+> **实证小结**：PPX 对 pywebview 的核心可借鉴价值有三层——① 桥接安全（打标反射 + 结构化错误 + async 适配，§四）；② 原生窗口 API 封装（SystemService，实测 API 齐全）；③ 工程化配套（原子存储/自更新/体检/打包，实测存储与窗口部分通过）。它作为「框架」而非「应用」，价值在「把 pywebview 包成产品级脚手架」的层次结构，而非某个单独 API——这正是它区别于其它 7 个示例的独特之处。

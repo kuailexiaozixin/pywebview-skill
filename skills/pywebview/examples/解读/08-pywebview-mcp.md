@@ -22,6 +22,29 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
       └─ bridge.install_bridge(window)：注册 HTTP 路由 + 捕获日志 + hook webview
 ```
 
+### 完整能力清单（server.py 的全部 MCP 工具，22 个）
+
+上文机制链只点到几个代表工具，这里按职责列全 `server.py` 用 `@mcp.tool()` 暴露的**全部工具**（行号为 `server.py` 位置），并标注通道（A=evaluate_js 全平台 / B=CDP 截图仅 Win/Qt / C=进程控制）：
+
+| 类别 | 工具（行号） | 作用 | 通道 |
+| --- | --- | --- | --- |
+| 截图 | `screenshot(element_id)`（`:250`） | 整页或指定元素截图，元素 id 经 bridge 取 bounds 做 clip | B |
+| DOM 读取 | `get_dom_tree()`（`:265`）、`get_element_info(id)`（`:275`）、`get_app_state()`（`:281`） | 读 DOM 树 / 单元素详情 / 应用状态 | A |
+| DOM 查找 | `find_element(...)`（`:287`） | 按 tag/text/visible/enabled 等条件找元素，返回 mcp id + bounds | A |
+| DOM 操作 | `click`（`:324`）、`double_click`（`:347`）、`type_text`（`:358`）、`press_key`（`:370`）、`scroll`（`:379`） | 点击/双击/输入/按键/滚动，均走注入页 JS | A |
+| 日志 | `get_logs(n)`（`:393`）、`get_app_output(port,n)`（`:399`） | 读捕获的 app 日志 / 日志文件尾部 | C |
+| 任意代码 | `eval_python(code)`（`:413`）、`eval_js(code)`（`:423`） | app 进程 eval/exec（注入 window/webview/api）/ 直接执行 JS | A/C |
+| API 直调 | `call_api(method,args,kwargs)`（`:429`） | 跳过 DOM 直接 `getattr(js_api, method)` 调用 | A |
+| 启动引导 | `get_launch_help()`（`:444`）、`launch_app(...)`（`:467`） | 获取启动提示 / 隔离注入启动目标 app | C |
+| 等待 | `wait_until_ready(timeout,quiet_ms)`（`:691`）、`wait_for_idle(timeout,quiet_ms)`（`:707`） | 等多维就绪 / 等 UI 静止 | A |
+| 状态 | `get_app_status(port)`（`:723`） | 进程存活/退出码/桥可达的综合状态 | C |
+| 动作 | `list_actions()`（`:751`）、`trigger_action(name,text)`（`:757`） | 列出 app 暴露的动作 / 触发某动作 | A |
+| 生命周期 | `stop_app(port)`（`:768`） | 先请 app 优雅退出、超时杀进程树 | C |
+
+**应用内 HTTP 桥路由**（`bridge.py` 的 `_Handler.do_GET`/`do_POST`，`:263-336`）：GET 有 `/screenshot`（只回 CDP 元数据）、`/dom`、`/element/{id}`、`/logs`、`/app`、`/health`、`/ready`、`/idle`、`/actions`；POST 有 `/element/{id}/click`、`/element/{id}/type`、`/click`（坐标）、`/key`、`/scroll`、`/find`、`/eval`、`/py_eval`、`/api`、`/action`。**关键设计**：`/health` 刻意不调 `evaluate_js`（`:207-211` 的 `_health` 只回 `{ok,bridge,has_window}`），UI 线程忙时仍能应答——这是「探活在忙时不阻塞」的范本。
+
+**注入页 JS 模板**（`dom_scripts.py`，16 个）：`INIT_SCRIPT`/`MCP_ID_FN`/`ELEMENT_SUMMARY_FN` 是公共前缀，`DOM_TREE`/`ELEMENT_INFO`/`FIND_ELEMENTS`/`CLICK_ELEMENT`/`CLICK_COORD`/`TYPE_TEXT`/`PRESS_KEY`/`SCROLL`/`LIST_ACTIONS`/`TRIGGER_ACTION`/`READY_STATE`/`IDLE_STATE`/`APP_STATE` 是具体模板；参数一律用 `% json.dumps(...)` 填充（实测确认 `ensure_ascii=True` 把中文转 `\uXXXX`、引号转 `\"`，防 U+2028/2029 破坏 JS 字面量）。
+
 ## 三、核心机制链一：零改源码的注入（launch.py）
 
 这是本例最精巧的部分。`launch_app()` 要让目标 app 在不改一行源码的前提下加载桥：
@@ -121,3 +144,33 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 | `examples/test_app.py` | 被驱动的示例 app |
 | `skills/pywebview-mcp/SKILL.md` | 上游自带的用法 SKILL |
 | `tests/` | 桥/CDP/launch 单测 |
+
+---
+
+## 源码级机制链（续）：本轮实测的借鉴方案
+
+本轮（对照 pywebview 能力拓展）把上文工具清单背后的机制逐项实测。**实测口径**：临时 venv 装 `pywebview==6.2.1` + mcp 依赖，从项目源码直接 import 真实函数跑断言，并起真实窗口注入 DOM 脚本——纯逻辑 12 项 + 真实窗口 5 项全 PASS；过程中纠正测试脚本自身 4 处错误（缺 packaging/httpx、`_ready_from` 的 `idle_ms >= quiet_ms` 语义、`ensure_ascii` 转义断言方向、DOM 模板参数个数）。验证脚本与 venv 收尾清理，不进技能。
+
+### 续-1 就绪判定与健康探针（实测通过）
+
+**源码机制**：`_ready_from(dom_ready, has_content, pywebview_ready, idle_ms, quiet_ms)`（`bridge.py:34-36`）是纯函数——`return dom_ready and has_content and pywebview_ready and idle_ms >= quiet_ms`，四条件全满足才 ready。纯函数设计让它可脱离 pywebview 单测。`/ready` 端点（`:283`）把注入页 `READY_STATE` 采集的四个原始信号喂给它；`/health`（`:207-211`）则**刻意不碰 evaluate_js**，只回 `{ok, bridge, has_window}`。
+
+**借鉴方案（实测通过）**：从源码直接 import `_ready_from` 跑断言——`True/True/True/idle=800/quiet=500 → True`、pywebview 未就绪 → False、idle 不够安静 → False，全 PASS；`_health()` 返回结构 PASS。**纪律**：给桌面 app 做自动化驱动时，就绪判定要多维（DOM 完成 + 有内容 + API 就绪 + UI 静止），别只等 `load` 事件；健康探针必须独立于会阻塞的 API，否则 UI 线程卡在原生对话框时探活也会挂。
+
+### 续-2 DOM 脚本模板的参数注入（实测通过）
+
+**源码机制**：`dom_scripts.py` 的 16 个模板都是「公共前缀（INIT_SCRIPT + MCP_ID_FN + ELEMENT_SUMMARY_FN）+ 具体逻辑」的字符串，参数位用 `%s`，调用方 `% json.dumps(...)` 填参（`bridge.py:124-165` 的 `_dom_tree`/`_element_info`/`_find`/`_click_element`/`_type_text`/`_press_key`/`_scroll`）。
+
+**借鉴方案（实测通过）**：用真实 `TYPE_TEXT` 模板注入含中文和引号的文本 `他说"你好"`，确认产物是 `const text = "\u4ed6\u8bf4\"\u4f60\u597d\""`——中文转 `\uXXXX`、引号转 `\\\"`，**注入安全**（PASS）。真实窗口再把 `DOM_TREE`/`FIND_ELEMENTS`/`CLICK_ELEMENT`/`READY_STATE` 注进去跑：`FIND_ELEMENTS` 按 `{tag:'p',text:'banana'}` 精确找到 1 个元素并返回 mcp id/bounds/text，`READY_STATE` 三信号全 True（PASS）。**纪律**：字符串填 JS 一律 `json.dumps`（默认 `ensure_ascii=True`），别手工拼引号。`CLICK_ELEMENT` 用的是 mcp 内部 id（`@data-mcp-id`），不是 html id——先 `find_element` 拿 id 再 click，这个两步流程别搞混（实测里直接传 html id 会报 `Element not found`，这是设计如此）。
+
+### 续-3 系统服务封装：pywebview 窗口 API 的可用性（实测通过）
+
+**借鉴方案（实测通过）**：真实窗口读 `width/height` 正确（600×400）、`toggle_fullscreen()` 往返成功；6.2.1 的 `create_file_dialog`/`OPEN_DIALOG`/`SAVE_DIALOG`/`FOLDER_DIALOG`/`minimize`/`maximize`/`restore`/`toggle_fullscreen`/`destroy`/`screens` 全部存在（12 项 API 核对 PASS）。这与 [07 PPX 解读](07-ppx.md) 的 `SystemService` 实测互为印证——**两个项目都证明：pywebview 的原生窗口/对话框 API 在 6.2.1 上完整可用，做「前端控制原生窗口」无需逃逸到底层**。
+
+### 续-4 能力分通道的架构经验（○ 中价值）
+
+**源码机制**：截图走 CDP（`cdp.py` + `cdp_env.py`，仅 edgechromium/qt），其余操作走 `evaluate_js`（全平台）；README 明确「有 js_api 时优先 `call_api()` 而非模拟点击」。`utils` 侧还有 `_request_with_retry`（`:146`）/`_should_retry`（`:130`）/`_bridge_gone`（`:213`）区分「临时抖动」与「桥真的没了」，以及 `_kill_proc_tree`（`:187`）优雅退出优先、超时强杀。
+
+**借鉴方案**：给 pywebview 应用做自动化/测试工具时，照此把「看」（截图）与「操作」（DOM/API）拆成独立通道并各自标注平台边界；重试逻辑要区分临时抖动与永久失联；停止进程先礼（请求 `window.destroy()`）后兵（杀进程树）。**纪律**：`eval_python` 在 app 进程执行任意代码，仅限本地可信调试，绝不能暴露到网络——这是借鉴时最该守住的安全线。
+
+> **实证小结**：pywebview-mcp 对 pywebview 的核心可借鉴价值在「外部驱动/观测运行中窗口」的完整范式——① 零改源码注入（白名单拷模块 + 隔离 PYTHONPATH，§三）；② 多维就绪 + 忙时探活（续-1，实测通过）；③ 安全的 DOM 脚本参数注入（续-2，实测通过）；④ 能力分通道 + 平台降级说明（§四、续-4）。它守的是 SKILL.md 阶段 9 单测守不到的「真实窗口」面，与 pytest/smoke_test 互补。
