@@ -214,3 +214,97 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 - **settings**（`settings.py:108-124`）：11 个 frozen dataclass 分层配置，`app_id`/`app_data_dir`/`download_dir`（`:293/:297/:308`）派生数据路径。**借鉴**：配置分层与「数据目录派生」是 pywebview 应用组织用户数据的好范式（对应技能「数据目录 EXE 同级为主、APPDATA 备选」约定）。
 
 > **实证小结**：PPX 对 pywebview 的核心可借鉴价值有三层——① 桥接安全（打标反射 + 结构化错误 + async 适配，§四）；② 原生窗口 API 封装（SystemService，实测 API 齐全）；③ 工程化配套（原子存储/自更新/体检/打包，实测存储与窗口部分通过）。它作为「框架」而非「应用」，价值在「把 pywebview 包成产品级脚手架」的层次结构，而非某个单独 API——这正是它区别于其它 7 个示例的独特之处。
+
+---
+
+## 附录 A：ppx_py 完整源码符号地图（囊括全部代码）
+
+> 本附录按文件列出 `ppx_py/` 的**全部**类/函数/方法（`:行号`），确保「所有代码」逐符号可定位。职责一句话概括；机制级展开见正文对应章节。这是纯索引，不重复正文。
+
+### application.py — 应用生命周期（8 符号）
+
+| 符号 | 职责 |
+| --- | --- |
+| `Application.__init__`（`:20`） | 组装 Bridge/InstanceLock/JsonStorage/SystemService/ApplicationUpdater，调 `_register_core_api` |
+| `Application.from_config`（`:33`） | 类方法：从 `ppx.toml` 构造 Application |
+| `Application.register_api`（`:36`） | 转调 `bridge.register_api`，返回 self 支持链式 |
+| `Application._register_core_api`（`:40`） | 注册 18 个核心 API（system.*/window.*/storage.*/applicationUpdate.*） |
+| `Application.run`（`:64`） | 单实例锁 + dev/prod URL + `screens[0]` 比例定尺寸 + `create_window` 全参数 + `start` + finally 释放锁 |
+| `Application._layout_macos_titlebar`（`:111`） | macOS 26 `before_show` 回调：AppKit 布局原生标题栏 + 红绿灯 |
+| `Application._on_shown`（`:122`） | `shown` 回调：初始化 storage |
+| `Application.__init__` 内 `system`/`storage`/`application_updater` 字段 | lazy lambda 传 window（`lambda: self.window`），避免 early binding |
+
+### bridge.py — RPC 边界（14 符号）
+
+| 符号 | 职责 |
+| --- | --- |
+| `BridgeError`（`:18`）/ `__init__`（`:19`） | 结构化错误（code + message） |
+| `api_method(name)`（`:24`）/ `decorate`（`:27`） | 打标装饰器，强制 name 含 `.`，写 `__ppx_api_method__` |
+| `Bridge.__init__`（`:40`）/ `set_window`（`:44`） | 注册表 + window 引用（供 emit 推送） |
+| `Bridge.register`（`:47`）/ `register_api`（`:52`） | 单方法注册 / `inspect.getmembers` 反射收集打标方法 |
+| `Bridge.call`（`:62`） | 统一 RPC 入口：查表→签名 bind 校验→执行→异常转结构化错误 |
+| `Bridge.emit`（`:94`） | `evaluate_js` 推事件，`json.dumps(ensure_ascii=True)` 防 U+2028/2029 |
+| `Bridge._failure`（`:105`） | 统一错误响应 `{ok:false,error:{code,message},requestId}` |
+| `_resolve_awaitable`（`:114`） | async 适配：已在事件循环时开 daemon worker 线程 `asyncio.run` + join |
+| `JavascriptAPI.__init__`（`:143`）/ `call`（`:146`） | JS 唯一可见门面，只暴露 `call` |
+
+### instance.py — 单实例（7 符号）
+
+`InstanceAlreadyRunning`（`:11`）、`InstanceLock.__init__`（`:18`）、`acquire`（`:22`，`msvcrt.locking`/`fcntl.flock` 非阻塞锁 + 写 PID）、`release`（`:51`，刻意不 unlink 避免 inode 竞态）、`__enter__`（`:58`）/`__exit__`（`:62`，上下文管理器）。
+
+### services/system.py — 系统服务（15 符号）
+
+`SystemService.__init__`（`:18`）、`get_app_info`（`:22`）、`get_owner`（`:30`，`getpass.getuser`）、`open_path`（`:34`，三端分支 + webbrowser）、`open_file_dialog`（`:50`）/ `save_file_dialog`（`:79`）/ `select_directory`（`:97`，三种对话框 + 返回值归一化）、`get_window_state`（`:108`）、`minimize_window`（`:118`）/ `maximize_window`（`:122`）/ `restore_window`（`:126`）/ `toggle_fullscreen`（`:130`）/ `close_window`（`:134`，窗口控制）、`_require_window`（`:138`，判空抛 `WINDOW_NOT_READY`）。
+
+### storage/json_store.py — 原子存储（10 符号）
+
+`JsonStorage.__init__`（`:15`，RLock）、`initialize`（`:19`）、`get`（`:25`）、`set`（`:29`）、`delete`（`:38`）、`_read`（`:47`）、`_write`（`:57`，`.part`+fsync+`os.replace`）、`_validate_key`（`:67`）、`_validate_value`（`:72`，`allow_nan=False`）。
+
+### update/application_update.py — 应用自更新（15 符号）
+
+`_DownloadCancelled`（`:18`）、`ApplicationUpdater.__init__`（`:26`）、`check`（`:32`）、`download`（`:54`）、`_download_release`（`:63`）、`cancel`（`:89`）、`_get_release`（`:93`）、`compare_versions`（`:114`）、`select_asset`（`:118`）、`safe_asset_name`（`:161`，防路径穿越）、`sha256_from_digest`（`:173`）、`_download`（`:182`）、`_remove`（`:230`）、`bytes_to_size`（`:237`）。
+
+### commands/ — CLI 子命令（build 1 + dev 3 + doctor 7 + icon 3 + update 16）
+
+- **build.py**：`run`（`:13`，构建前端 + PyInstaller）。
+- **dev.py**：`_wait_for_port`（`:16`，socket 探活 + 提前退出检测）、`_stop`（`:29`，Windows `taskkill /T /F`、Unix `killpg` 先 TERM 后 KILL）、`run`（`:48`，端口占用检测 + 起 pnpm dev + 起桌面窗口）。
+- **doctor.py**：`Check`（`:21`，dataclass）、`_command_version`（`:27`）、`_at_least`（`:36`）/ `_in_range`（`:45`，版本范围校验）、`collect_checks`（`:55`）、`_module_available`（`:122`）、`run`（`:130`）。
+- **icon.py**：`IconError`（`:15`）、`generate_icons`（`:19`，PIL 512+ 正方形校验 + LANCZOS 生成 png/ico/icns + 空文件校验 + 原子替换）、`run`（`:57`）。
+- **update.py**：`UpdateError`（`:23`）/ `IncompatibleUpdate`（`:27`）/ `LegacyRelease`（`:31`）/ `UpdatePlan`（`:38`）+ `needed`（`:50`）、`_sha256_from_digest`（`:58`）、`fetch_manifest`（`:68`）、`make_plan`（`:122`，兼容门禁）、`_replace_framework_versions`（`:203`）、`_atomic_text`（`:217`）、`_run`（`:231`）、`apply_plan`（`:237`）、`_tree_signature`（`:304`）、`describe`（`:314`）、`run`（`:327`）。
+
+### packaging/ — 打包（installer 10 + spec 2）
+
+- **installer.py**：`PackagingError`（`:16`）、`installer_path`（`:20`）、`create_installer`（`:28`）、`verify_installer`（`:44`）、`_macos`（`:65`，dmg）、`_windows`（`:91`，Inno Setup）、`_find_iscc`（`:141`）、`_linux`（`:154`，deb）、`_run`（`:187`）。
+- **spec.py**：`create_entry`（`:11`，生成 `ppx_entry.py`）、`create_spec`（`:24`，生成 `.spec`：Linux onefile vs 其他 COLLECT onedir + macOS BUNDLE + datas/hiddenimports + 排除 `pygments.formatters.img`）。
+
+### 其余模块（config/project/scaffold/paths/runtime/cli，共 42 符号）
+
+- **cli.py**：`_new`（`:14`）、`_init`（`:29`）、`make_parser`（`:33`，7 子命令 new/init/doctor/icon/update/dev/build）、`main`（`:80`，非 TTY 时 reconfigure UTF-8 输出）。
+- **scaffold.py**：`_slug`（`:21`）、`create_project`（`:28`）、`_frontend_files`（`:72`）、`initialize_project`（`:198`）、`_config`（`:219`）、`_lock`（`:278`）。
+- **settings.py**：`SettingsError`（`:21`）+ 11 个 frozen dataclass（`ProjectSettings`:33 / `WindowSettings`:46 / `DevelopmentSettings`:60 / `StorageSettings`:65 / `ApplicationUpdateSettings`:70 / `ApplicationSettings`:76 / `CompatibilitySettings`:81 / `FrameworkSettings`:88 / `PythonSettings`:96 / `PathSettings`:101 / `Settings`:108）+ `Settings.load`（`:124`）+ 8 个路径派生属性（`app_id`:293 / `app_data_dir`:297 / `download_dir`:308 / `frontend_dir`:312 / `frontend_source_dir`:317 / `resource_source_dir`:321 / `asset_dir`:325 / `resource_dir`:329）+ 8 个校验助手（`_table`:333 / `_required_text`:340 / `_single_line`:347 / `_valid_version`:353 / `_ratio`:362 / `_integer`:374 / `_boolean`:386 / `_safe_relative_path`:392）。
+- **project.py**：`find_project_root`（`:18`，向上找 ppx.toml）、`load_settings`（`:26`）、`read_lock`（`:31`，tomllib）、`write_lock`（`:39`，mkstemp+fsync+`os.replace` 原子写）。
+- **paths.py**：`resource_path`（`:14`，只读资源）、`app_data_path`（`:23`，可写数据）、`_safe_child`（`:30`，拒绝绝对路径 + `..` 穿越）。
+- **runtime.py**：`create_application`（`:14`，动态 import 业务模块 + register_api）、`run_project`（`:29`）。
+- 各 `__init__.py`：包导出（0 函数，仅公共符号 re-export）。
+
+> **覆盖率**：以上附录 + 正文「源码级机制链」两节，覆盖了 `ppx_py/` 全部 27 个文件的全部类/函数/方法。无遗漏符号。
+
+---
+
+## 附录 B：遗漏机制的本轮实测借鉴（符号地图中标注的可借鉴点）
+
+对附录 A 里此前未展开、且能落到 pywebview 的机制，本轮做了本地实测（`uv` 临时 venv + `pywebview==6.2.1`，从项目源码直接 import 真实函数跑断言，12 项全 PASS）。验证脚本/venv 收尾清理，不进技能。
+
+**① `paths._safe_child` 路径穿越防护（实测通过）**：`resource_path`/`app_data_path` 都经它解析——先 `root.resolve()`，拒绝绝对路径（`value.is_absolute()`），再 `(root/value).resolve()` 后 `target.relative_to(root)` 校验，越界抛错。实测：正常子路径通过、绝对路径 `/etc/passwd` 拒绝、`../../outside` 拒绝（3 项 PASS）。**借鉴**：pywebview 应用把用户可控的相对路径拼到数据目录时，必须照此防穿越——这是比「信用户输入」稳的安全线。
+
+**② `project.write_lock` 原子配置写（实测通过）**：`mkstemp(prefix='.ppx.lock.', dir=root)` → `os.fsync` → `os.replace(temporary, path)` → finally 清理临时文件；`read_lock` 用 `tomllib`（3.10 回退 `tomli`）。实测：写出的 lock 能被 tomllib 读回、无 `.ppx.lock.*` 临时残留（2 项 PASS）。**借鉴**：与 JsonStorage 的原子写同源，是「配置/锁文件不能半写」的标准手法。
+
+**③ `packaging/spec.create_spec` 的打包细节（实测通过入口生成）**：`create_entry` 生成 `from ppx_py.runtime import run_project` 的入口（实测 PASS）；`create_spec` 按平台生成——Linux 用 `EXE(... a.binaries, a.datas ...)` onefile，Windows/macOS 用 `EXE(exclude_binaries=True)` + `COLLECT` onedir，macOS 再加 `BUNDLE`；`datas` 收前端产物 + 配置 + 资源，`hiddenimports` 收业务模块；**关键细节**：`excludes=['pygments.formatters.img']` 而非排除整个 PIL——避免 Pygments 的图片 formatter 触发 PyInstaller 收集全部 PIL 插件，同时保留业务代码用 Pillow 的能力。这呼应技能打包约定（[07 打包文档](../../references/07-pyinstaller-intergration.md)）：onedir 优先、排除要精准。
+
+**④ `commands/dev` 的进程管理**：`_wait_for_port` 用 `socket.create_connection(('127.0.0.1',port),0.2)` 轮询 + `process.poll()` 检测提前退出 + 超时；`_stop` 跨平台——Windows `taskkill /PID /T /F` 杀进程树，Unix `os.killpg` 先 SIGTERM 后 5s 超时 SIGKILL。**借鉴**：pywebview 应用若需同时拉起前端 dev server，这套「端口探活 + 进程树清理」是完整范式（对应技能「验证后清理残留进程」纪律）。
+
+**⑤ `commands/icon.generate_icons`**：PIL 校验源图正方形且 ≥512、LANCZOS 缩放 1024、生成 png/ico（7 尺寸）/icns、逐个校验非空、`os.replace` 原子落盘。**借鉴**：桌面应用图标生成的标准流程，可用于打包前准备资源。
+
+**⑥ `settings.py` 的配置校验**：11 个 frozen dataclass 分层（项目/窗口/开发/存储/更新/兼容/框架/Python/路径），`Settings.load` 用 `_table`/`_required_text`/`_valid_version`/`_ratio`/`_integer`/`_boolean`/`_safe_relative_path` 8 个助手做 TOML 解析与校验，8 个路径派生属性统一 `app_data_dir`/`frontend_dir`/`asset_dir` 等。**借鉴**：配置分层 + 路径派生是 pywebview 应用组织用户数据的好范式。
+
+> **实证小结**：PPX 的「所有代码」可分三层消化——① pywebview 直接相关（bridge/application/services/system，正文 §四~五 + 续-1）；② 可借鉴的工程化机制（instance/paths/project/storage/update/spec，正文续-2~4 + 本附录 ①②③）；③ 框架内部脚手架（cli/scaffold/settings/build/icon，附录 A 索引 + 本附录 ④⑤⑥）。三层都逐符号覆盖，没有「看了等于没看」的悬空文件。

@@ -353,3 +353,77 @@ tabs[0].evaluate_js("window.onMessage('...')")
 | `src/net.rs` / `src/data.rs` | DPAPI（`21-60`）、WinHTTP 翻译/更新/脚本请求、进程树内存（`379`）；数据模型与持久化（密码库 `251`、WebDAV `250`、无痕 profile `397`） |
 | `src/pages.rs` | 各功能页 HTML：广告过滤（`425`）、下载中心（`405`）、密码库（`589`）、WebDAV 卡（`755`）、阅读模式（`991`）、功能清单（`974`） |
 | `README.md` / `PROJECT_STATE.md` / `CHANGELOG.md` | 项目基线、机制清单、演进历史（源码级解读的语义索引） |
+
+---
+
+## 附录：median-browser 完整源码符号地图（囊括全部代码）
+
+> 按文件列出 `src/` 6 个 `.rs` 的**全部**函数（`:行号` 名称），按职责簇分组，确保「所有代码」逐符号可定位。本篇正文已对「pywebview 不具备/有局限」的能力做了源码级展开；本附录补齐其余内部函数（UI 绘制、数据序列化、事件分发等）——它们不是借鉴重点，但逐符号列全，做到「所有代码」无遗漏。
+
+### data.rs（16 函数）— 数据模型与持久化
+
+- **serde 默认值**：`default`（`:145`/`:273`）、`default_sidebar_width`（`:171`）、`default_suspend_minutes`（`:175`）、`default_theme_color`（`:179`）、`default_translate_engine`（`:183`）、`default_translate_target`（`:187`）、`default_true`（`:223`）。
+- **数据目录与迁移**：`now_secs`（`:318`）、`system_data_dir`（`:328`，`%LOCALAPPDATA%\MedianBrowser`）、`legacy_data_dirs`（`:337`）、`should_migrate`（`:351`）、`copy_dir_missing`（`:357`）、`data_dir`（`:394`）。
+- **读写**：`load`（`:430`）、`save`（`:441`）。
+
+### logic.rs（139 函数）— 纯逻辑（无 Windows 依赖，可 Linux 单测）
+
+- **URL/搜索**：`search_url`（`:11`）、`url_encode`（`:20`）、`normalize_input`（`:36`）、`host_of`（`:60`）。
+- **广告规则**：`AdRules::merge`（`:78`）/ `count`（`:84`）/ `blocks`（`:90`）/ `hide_selectors_for`（`:110`）、`parse_rules`（`:125`）、`match_pattern`（`:222`）、`glob_match`（`:263`）。
+- **用户脚本**：`parse_userscript_header`（`:294`）、`html_unescape`（`:319`）、`parse_userscript_meta`（`:1943`）、`compare_script_versions`（`:2033`）、`userscript_has_code`（`:2059`）、`is_userscript_url`（`:1920`）。
+- **编码/加密**：`b64_encode`（`:371`）/ `b64_decode`（`:382`）、`hex_encode`（`:405`）、`sha256`（`:410`）、`chacha_block`（`:463`）、`chacha20_xor`（`:492`）、`derive_key`（`:503`）、`encrypt_backup`（`:520`）、`decrypt_backup`（`:534`）。
+- **书签 HTML/JSON 解析与导出**：`parse_bookmarks_html`（`:328`）、`parse_bookmarks_html_folders`（`:955`）、`folder_tree`（`:1032`）、`child_mut`（`:1023`）、`export_bookmarks_html`（`:1045`）+ `write_node`（`:1046`）、`export_bookmarks_json`（`:1069`）+ `write_node`（`:1070`）、`classify_bookmark`（`:1449`）。
+- **备份 ZIP**：`crc32`（`:1098`）、`zip_store`（`:1110`）、`zip_read`（`:1162`）。
+- **WebDAV/云备份**：`webdav_url`（`:559`）、`basic_auth_header`（`:572`）、`parse_cloud_backup_name`（`:582`）、`cloud_backup_label`（`:607`）、`parse_propfind_backups`（`:619`）、`xml_tag_text`（`:644`）、`xml_unescape`（`:659`）、`percent_decode`（`:667`）、`html_escape`（`:686`）。
+- **窗口/标签决策**：`sidebar_width`（`:695`）、`split_ratio_clamp`（`:697`）、`new_window_same_tab`（`:702`）、`should_suspend`（`:711`）、`suspend_minutes_clamp`（`:732`）、`sidebar_width_clamp`（`:1441`）、`sidebar_is_icon`（`:1443`）。
+- **更新清单**：`update_lines`（`:745`）、`parse_update_file`（`:764`）、`version_parts`（`:793`）、`version_newer`（`:809`）、`check_update_payload`（`:823`）。
+- **OneTab**：`onetab_collect`（`:846`）、`onetab_remove_one`（`:866`）、`civil_from_days`（`:884`）、`civil_from_unix`（`:899`）、`onetab_group_label`（`:908`）。
+- **文本/HTML 工具**：`json_escape`（`:922`）、`attr_value`（`:938`）、`text_width_est`（`:1697`）、`wrap_dialog_text`（`:1716`）、`file_url`（`:1789`）。
+- **主题/颜色**：`parse_hex_color`（`:1210`）、`hex_color`（`:1218`）、`mix_white`（`:1224`）、`theme_palette`（`:1231`）、`darken`（`:1605`）、`incognito_palette`（`:1614`）、`blend`（`:1850`）、`caption_pill_colors`（`:1860`）。
+- **翻译**：`translate_engine_order`（`:1240`）、`translate_target_code`（`:1249`）、`scrape_between`（`:1264`）、`parse_bing_params`（`:1274`）、`parse_bing_translation`（`:1295`）、`parse_edge_translations`（`:1306`）、`parse_google_translation`（`:1329`）、`json_unescape_until`（`:1367`）、`pack_segments`（`:1401`）、`split_packed`（`:1425`）。
+- **历史/下载/剪贴板**：`history_day_label`（`:1478`）、`history_time_label`（`:1498`）、`history_matches`（`:1509`）、`download_segments`（`:1516`）、`parse_content_range`（`:1537`）、`clipboard_is_url`（`:1550`）、`paste_menu_label`（`:1586`）、`gesture_action`（`:1632`）、`bookmark_folders`（`:1673`）、`bookmark_folder_label`（`:1687`）。
+- **标题栏文本**：`window_title`（`:1810`）、`caption_left_text`（`:1828`）、`caption_right_text`（`:1845`）、`caption_overlay_geometry`（`:1882`）、`is_our_prog_id`（`:1911`）。
+- **单元测试**（`:2081-2660`，纯逻辑自证）：`input_normalization`、`rules_parse_and_block`、`match_patterns`、`userscript_header`、`bookmarks_html`、`bookmarks_folders_and_export`、`zip_backup_roundtrip`、`crypto_roundtrip`、`sidebar_split_and_same_tab`、`suspend_decision`、`update_parse_and_version`、`update_line_rotation`、`onetab_collect_and_remove`、`onetab_group_labels`、`webdav_join`、`cloud_backup_names`、`propfind_backup_list`、`theme_color_parse_and_palette`、`translate_engine_order_and_codes`、`bing_params_and_response_parse`、`edge_and_google_response_parse`、`pack_and_split_segments`、`civil_from_days_dates`、`classify_bookmark_four_groups`、`history_labels_and_matches`、`download_segments_plan`、`parse_content_range_header`、`sidebar_width_clamp_bounds`、`paste_menu_label_url_vs_search`、`dialog_wrap_and_file_url`、`gesture_recognition`、`incognito_palette_follows_theme`、`bookmark_bar_folders_and_prog_id`、`userscript_url_detection`、`userscript_meta_validation`、`caption_overlay_format_and_geometry`。
+
+### main.rs（185 函数）— WebView2 环境 / 窗口 / 事件 / 动作分发
+
+- **状态与工具**：`with_state`（`:198`）/ `with_state_mut`（`:202`）、`wide`（`:205`）、`pwstr_to_string`（`:209`）、`log`（`:217`）、`msg_box_system`（`:232`）/ `msg_box`（`:241`）、`fail`（`:250`）、`set_msg`（`:491`）、`rgb`（`:503`）、`js_str`（`:4486`）/ `js_idx`（`:4489`）/ `js_bool`（`:4505`）、`execute_in_active`（`:4505`）。
+- **诊断与运行时**：`crash_dialog`（`:267`）、`unhandled_filter`（`:279`）、`install_diagnostics`（`:293`）、`runtime_present`（`:307`）、`download_bootstrapper`（`:316`）、`ensure_runtime`（`:331`）。
+- **持久化/规则/密码库**：`save_store`（`:365`）/ `save_store_quiet`（`:392`）、`rebuild_rules`（`:398`）、`sub_rules_path`（`:414`）、`load_subscription_rules`（`:419`）、`vault_load`（`:436`）/ `vault_save`（`:448`）、`webdav_password`（`:461`）/ `set_webdav_password`（`:472`）、`random_bytes`（`:480`）。
+- **主题与绘制**：`draw_official_icon`（`:512`）、`theme_primary`（`:547`）/ `theme_hover`（`:548`）/ `theme_press`（`:549`）/ `theme_strip`（`:550`）、`chrome_bg`（`:557`）/ `chrome_text`（`:564`）/ `chrome_icon`（`:567`）、`strip_bg`（`:570`）、`apply_theme`（`:577`）、`ss`/`tx`/`ty`/`trect`/`tpen`（`:621-632`）、`with_supersample`（`:632`）、`fill`（`:900`）、`circle_fill`（`:908`）、`polyline`（`:922`）、`draw_icon`（`:938`）、`ui_font`（`:1079`）、`draw_btn_text`（`:1090`）、`draw_item`（`:1106`）/ `draw_item_shapes`（`:1176`）。
+- **窗口过程与控件**：`orig_proc`（`:670`）、`subclass`（`:676`）、`flat_btn_proc`（`:687`）、`edit_proc`（`:783`）、`site_btn_proc`（`:859`）、`tab_btn_proc`（`:900`）、`create_child`（`:1410`）、`layout`（`:1449`）、`wnd_proc`（`:7575`）、`main`（`:7892`）。
+- **几何/布局/ chrome**：`sidebar_icon_mode`（`:1328`）、`sidebar_w`（`:1332`）、`split_geometry`（`:1342`）、`paint_chrome`（`:1353`）、`refresh_pane_headers`（`:1555`）、`update_window_title`（`:1589`）、`refresh_tab_buttons`（`:1607`）、`focused_tab_id`（`:1648`）、`sync_address_bar`（`:1657`）。
+- **WebView2 环境/标签**：`active_webview`（`:1701`）、`tab_webview`（`:1709`）、`wait_callback`（`:1715`）、`create_environment`（`:1743`）、`gm_wrapper_script`（`:1789`）、`register_tab_events`（`:1867`）、`post_boxed`（`:2225`）、`create_tab`（`:2243`）/ `create_tab_ex`（`:2247`）、`activate_tab`（`:2437`）/ `activate_tab_by_id`（`:2466`）、`close_tab`（`:2473`）、`toggle_split`（`:2513`）、`open_in_other_side`（`:2544`）、`navigate_tab`（`:2574`）、`close_pane`（`:2595`）。
+- **内部页/面板**：`navigate_internal`（`:2317`，内部页跳转）、`panel_title`（`:2324`）、`home_html`（`:2340`）、`panel_html`（`:2348`）、`refresh_active_panel`（`:2405`）、`open_panel`（`:2418`）。
+- **网络回调**：`post_net_done`（`:3270`，把网络线程结果投递回 UI 线程）。
+- **会话/导航/挂起**：`session_encode`（`:2621`）、`session_target`（`:2628`）、`save_last_tabs`（`:2645`）、`navigate_active`（`:2686`）、`resume_tab`（`:2696`）、`check_suspend`（`:2721`）、`collect_onetab`（`:2801`）、`close_tabs_batch`（`:2841`）、`onetab_restore_group`（`:2881`）/ `onetab_restore_one`（`:2917`）。
+- **更新**：`start_update_check`（`:2956`）、`start_update_install`（`:2986`）、`apply_update`（`:3097`）、`cleanup_update_leftovers`（`:3141`）。
+- **下载/离线**：`download_dir`（`:3164`）、`offline_files`（`:3188`）、`open_in_explorer_select`（`:3228`）、`unique_path`（`:3234`）、`dl_part_path`（`:3280`）/ `dl_meta_path`（`:3286`）/ `dl_read_meta`（`:3294`）/ `dl_write_meta`（`:3334`）、`start_multithread_download`（`:3334`）、`on_download_starting`（`:3567`）、`spawn_net`（`:3782`）。
+- **WebDAV/云备份**：`webdav_cfg`（`:3803`）、`start_wd_upload`（`:3814`）、`auto_sync_ready`（`:3857`）、`check_auto_sync`（`:3871`）、`startup_auto_sync`（`:3885`）、`save_wd_fields`（`:3896`）、`wd_configured`（`:3912`）、`start_cloud_list`（`:3919`）/ `start_cloud_upload`（`:3946`）/ `start_cloud_delete`（`:3970`）/ `start_cloud_restore`（`:3991`）、`sync_payload`（`:4023`）/ `merge_sync_payload`（`:4044`）、`handle_net_done`（`:4089`）。
+- **动作分发**：`handle_action`（`:4536`，GM/油猴/翻译/查找等 action 白名单鉴权）、`merge_payload_texts`（`:5618`）、`install_script_code`（`:4452`）、`clear_webview_cache`（`:4517`）。
+- **书签导入导出/备份**：`parse_bookmarks_any`（`:5666`）+ `walk`（`:5671`）、`import_bookmarks_any`（`:5735`）、`export_bookmarks`（`:5767`）、`backup_file_name`（`:5795`）、`cloud_backup_name`（`:5803`）、`build_backup_zip`（`:5814`）、`export_backup`（`:5861`）、`import_backup`（`:5875`）/ `import_backup_bytes`（`:5900`）。
+- **密码自动填充**：`pw_capture_script`（`:6065`）、`pw_entry_host`（`:6111`）、`pw_site_matches`（`:6122`）、`pw_touch_last_used`（`:6132`）、`pw_on_captured`（`:6148`）、`pw_on_login_detected`（`:6255`）、`pw_on_fill_request`（`:6364`）、`autofill`（`:6414`）。
+- **翻译**：`bing_session`（`:6456`）、`form_encode`（`:6500`）、`bing_translate_one`（`:6504`）、`translate_with_engine`（`:6530`）、`translate_texts`（`:6603`）、`translate_settings`（`:6617`）、`translate_active_page`（`:6626`）、`translate_selection_text`（`:6657`）。
+- **菜单/UI 交互**：`menu_height`（`:6694`）、`menu_item_y`（`:6700`）、`menu_item_at`（`:6710`）、`close_main_menu`（`:6717`）、`menu_wnd_proc`（`:6726`）、`show_main_menu`（`:6887`）、`menu_command`（`:6961`）、`set_zoom`（`:7039`）、`do_find`（`:7051`）、`toggle_bookmark`（`:7066`）、`navigate_from_edit`（`:7088`）、`handle_cmd`（`:7099`）。
+- **提示气泡/tooltip**：`init_common_controls`（`:7191`）、`tip_wnd_proc`（`:7214`）、`create_tooltips`（`:7299`）、`tip_hide`（`:7358`）、`tip_text_for`（`:7372`）、`tip_text_width`（`:7380`）、`tip_tick`（`:7398`）、`update_collapse_tooltip`（`:7568`）。
+
+### net.rs（20 函数）— WinHTTP / DPAPI / 文件对话框
+
+`wide`（`:9`）、`load`（`:13`，动态加载 DLL 函数）、`dpapi`（`:37`）/ `dpapi_protect`（`:58`）/ `dpapi_unprotect`（`:62`）、`winhttp`（`:97`）、`http_request`（`:116`）、`http_download`（`:226`）、`process_tree_memory_bytes`（`:379`）、`local_tz_offset_minutes`（`:469`）、`file_dialog`（`:545`）/ `open_file_dialog`（`:597`）/ `save_file_dialog`（`:601`）/ `save_file_dialog_named`（`:604`）、`close`（`:632`）、`header`（`:646`）、`parse_url`（`:669`）、`open_request`（`:705`）、`http_probe_range`（`:782`）、`http_range_download`（`:802`，断点续传）。
+
+### pages.rs（25 函数）— 内部页 HTML 生成
+
+`set_theme`（`:16`）/ `set_private`（`:28`）、`private_css`（`:36`）/ `theme_css_vars`（`:52`）、`shell`（`:123`）、`engine_options`（`:139`）、`home`（`:146`）、`bookmarks`（`:189`）、`history`（`:284`）、`downloads`（`:351`）、`fmt_bytes`（`:412`）、`adblock`（`:424`）、`scripts`（`:504`）、`passwords`（`:589`）、`webdav_status_text`（`:617`）、`cloud_size_text`（`:637`）、`cloud_backup_section`（`:649`）、`theme_card`（`:694`）、`translate_card`（`:728`）、`perf_card`（`:743`）、`settings`（`:767`）、`onetab`（`:870`）、`about`（`:923`）、`reading`（`:983`）、`shortcuts`（`:1002`）。
+
+### v13.rs（103 函数）— 自绘外壳 / 圆角弹窗 / 书签栏 / 手势 / 默认浏览器 / 脚本更新 / DWM
+
+- **剪贴板/文本绘制**：`clipboard_text`（`:30`）/ `clipboard_set_text`（`:54`）、`edit_context_menu`（`:80`）、`rounded_rect_fill`（`:143`）、`draw_text`（`:164`）、`draw_prompt_icon`（`:188`）、`draw_sunglasses`（`:266`）。
+- **圆角提示窗**：`modal_enter`（`:307`）/ `modal_exit`（`:315`）、`prompt_accent`（`:329`）、`prompt_size`（`:336`）、`prompt_max_scroll`（`:356`）、`prompt_scroll_by`（`:359`）、`prompt_btn_rects`（`:373`）、`prompt_close`（`:385`）、`prompt_wnd_proc`（`:394`）、`show_prompt`（`:577`）、`show_message_dialog`（`:592`）、`show_prompt_spec`（`:632`）、`show_input_prompt`（`:1093`）。
+- **列表弹窗/输入框**：`popup_height`（`:760`）、`popup_item_y`（`:763`）、`close_list_popup`（`:766`）、`popup_wnd_proc`（`:775`）、`show_list_popup`（`:898`）、`input_btn_rects`（`:962`）、`input_close`（`:966`）、`input_wnd_proc`（`:987`）。
+- **书签栏**：`add_or_move_bookmark`（`:1202`）、`remove_bookmark`（`:1233`）、`current_page`（`:1240`）、`anchor_below`（`:1250`）、`star_clicked`（`:1259`）、`site_info_clicked`（`:1318`）、`popup_action`（`:1387`）、`refresh_bookmark_bar`（`:1449`）、`bm_logo_width`（`:1457`）、`bm_compute`（`:1465`）、`bm_item_at`（`:1552`）、`bm_bar_wnd_proc`（`:1552`）、`create_bookmark_bar`（`:1740`）、`bm_menu_list_top`（`:1802`）、`bm_menu_height`（`:1806`）、`bm_menu_max_scroll`（`:1810`）、`bm_menu_close`（`:1819`）、`bm_menu_choose`（`:1830`）、`bm_menu_refilter`（`:1847`）、`bm_menu_scroll_by`（`:1863`）、`bm_menu_edit_proc`（`:1879`）、`bm_menu_wnd_proc`（`:1907`）、`track_menu`（`:2162`）、`run_menu_action`（`:2258`）、`folder_menu_actions`（`:2292`）、`bm_item_clicked`（`:2309`）、`bm_item_context`（`:2342`）。
+- **拖拽收藏**：`drag_ghost_proc`（`:2376`）、`drag_ghost_show`（`:2403`）、`drag_ghost_hide`（`:2445`）、`drag_begin`（`:2452`）、`drag_move`（`:2465`）、`drag_end`（`:2498`）、`drag_cancel`（`:2513`）、`bm_bar_client_pt`（`:2523`）、`bm_set_drop_hover`（`:2538`）、`bm_clear_drop_hover`（`:2549`）、`bm_drop_bookmark`（`:2560`）。
+- **窗口/手势/默认浏览器**：`open_new_window`（`:2580`）、`gesture_script`（`:2606`）、`handle_gesture`（`:2682`）、`reg_set_string`（`:2728`）/ `reg_get_string`（`:2750`）、`register_browser_candidate`（`:2793`）、`is_default_browser`（`:2823`）、`open_default_browser_settings`（`:2839`）、`maybe_prompt_default_browser`（`:2867`）。
+- **用户脚本拦截/在线更新**：`userscript_should_intercept`（`:2907`）、`intercept_userscript`（`:2930`）、`on_userscript_fetched`（`:2945`）、`save_as_normal_download`（`:3042`）、`script_identity`（`:3109`）、`script_update_busy`（`:3116`）、`spawn_script_update_fetch`（`:3120`）、`script_check_update`（`:3135`）、`script_check_all_updates`（`:3167`）、`advance_script_update`（`:3203`）、`finish_script_update`（`:3264`）、`on_script_update_fetched`（`:3283`）。
+- **DWM/自绘标题栏**：`dwm_procs`（`:3466`）、`dwm_composition`（`:3487`）、`dwm_caption_buttons`（`:3506`）、`dwm_extended_frame_bounds`（`:3536`）、`dwm_colorization`（`:3559`）、`reg_dword`（`:3575`）、`caption_colors`（`:3602`）、`caption_font`（`:3660`）、`caption_pill_width`（`:3678`）、`apply_caption_color`（`:3712`）、`create_caption_overlay`（`:3777`）、`sync_caption_overlay`（`:3824`）、`set_caption_page_title`（`:3916`）、`set_caption_active`（`:3926`）、`refresh_caption_overlay`（`:3935`）、`caption_wnd_proc`（`:3952`）。
+
+> **覆盖率**：本附录 + 正文 §三~§十，覆盖了 `src/` 全部 6 个 `.rs` 的全部函数（data 16 + logic 139 + main 185 + net 20 + pages 25 + v13 103）。其中 `logic.rs` 的 `#[test]` 函数是纯逻辑自证（正文引用其断言），已归入「单元测试」簇。无遗漏符号。

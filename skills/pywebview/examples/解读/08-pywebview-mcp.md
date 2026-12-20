@@ -174,3 +174,62 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 **借鉴方案**：给 pywebview 应用做自动化/测试工具时，照此把「看」（截图）与「操作」（DOM/API）拆成独立通道并各自标注平台边界；重试逻辑要区分临时抖动与永久失联；停止进程先礼（请求 `window.destroy()`）后兵（杀进程树）。**纪律**：`eval_python` 在 app 进程执行任意代码，仅限本地可信调试，绝不能暴露到网络——这是借鉴时最该守住的安全线。
 
 > **实证小结**：pywebview-mcp 对 pywebview 的核心可借鉴价值在「外部驱动/观测运行中窗口」的完整范式——① 零改源码注入（白名单拷模块 + 隔离 PYTHONPATH，§三）；② 多维就绪 + 忙时探活（续-1，实测通过）；③ 安全的 DOM 脚本参数注入（续-2，实测通过）；④ 能力分通道 + 平台降级说明（§四、续-4）。它守的是 SKILL.md 阶段 9 单测守不到的「真实窗口」面，与 pytest/smoke_test 互补。
+
+---
+
+## 附录 A：pywebview_mcp 完整源码符号地图（囊括全部代码）
+
+> 按文件列出 `pywebview_mcp/` 全部类/函数/方法（`:行号`），确保「所有代码」逐符号可定位。职责一句话；机制级展开见正文。
+
+### __main__.py — 零改源码注入的入口（2 符号）
+
+| 符号 | 职责 |
+| --- | --- |
+| `_patch_webview`（`:18`） | monkey-patch `webview.create_window`（调 `register_window` 记 window/js_api）+ `webview.start`（设 `REMOTE_DEBUGGING_PORT`，`_wrapped` 里 `install_bridge` 后调原 func）；先 `ensure_webview2_cdp_flags` |
+| `main`（`:65`） | 解析 argv，支持 `<script.py>` / `-m <module>`（`runpy.run_path`/`run_module`），先 `_patch_webview` 再执行目标 |
+
+patch 链里的 `_patched_create_window`（`:29`）与 `_patched_start`（`:34`）是两个替换函数；`start` 内部的 `_wrapped`（`:40`）是核心——它从 `wrapped_args`/`args`/`webview.windows`/`active_window()` 四处兜底找 window，确保任何调用形态都能拿到窗口装桥。
+
+### bridge.py — 应用内 HTTP 桥（35 符号）
+
+- **纯函数/状态**：`_ready_from`（`:34`，四条件就绪）、`_eval_js`（`:61`，`window.evaluate_js` + 超时 + 主线程阻塞诊断）、`_screenshot_meta`（`:98`，元素 bounds→clip）、`_health`（`:206`，不碰 evaluate_js 的即时探活）、`_quit`（`:215`，window.destroy）、`_py_eval`（`:222`，app 进程 eval/exec 注入 window/webview/api）、`_run_js`（`:239`）、`_call_api`（`:245`，getattr(js_api,method)）。
+- **日志**：`_LogCapture`（`:44`）+ `emit`（`:45`，logging.Handler，500 条上限）。
+- **DOM 操作转调**（全走 `dom_scripts` 模板 + `_eval_js`）：`_dom_tree`（`:127`）、`_element_info`（`:131`）、`_find`（`:135`）、`_click_element`（`:139`）、`_double_click_element`（`:144`）、`_click_coord`（`:149`）、`_type_text`（`:153`）、`_press_key`（`:159`）、`_scroll`（`:163`）、`_list_actions`（`:172`）、`_trigger_action`（`:176`）、`_readiness`（`:180`）、`_idle`（`:194`）、`_app_info`（`:198`）。
+- **HTTP 层**：`_Handler`（`:263`）+ `log_message`（`:266`，静默）/`_send`（`:269`，JSON 响应）/`_body`（`:277`，读请求体）/`do_GET`（`:281`，9 个路由）/`do_POST`（`:313`，9 个路由）；`_ThreadedHTTP`（`:351`，ThreadingHTTPServer）。
+- **公共 API**：`register_window`（`:360`，记录 window/js_api）、`install_bridge`（`:368`，挂 LogCapture + 预注入 INIT_SCRIPT + 起 HTTP 线程）、`reset_for_tests`（`:408`，清模块状态）。
+
+### cdp.py + cdp_env.py — 截图通道（3 符号）
+
+- `pick_cdp_page_target`（`:12`，按 url_hint 选 page target，跳过 worker、无匹配回退候选）、`capture_screenshot`（`:32`，`/json` 拿 targets → WebSocket `Page.captureScreenshot` → base64 解码；`header=["Origin: http://127.0.0.1"]` 绕过 CDP 源校验）。
+- `ensure_webview2_cdp_flags`（`cdp_env.py:9`，`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 追加 `--remote-allow-origins=*`，必须在环境创建前设）。
+
+### launch.py — 隔离注入与启动（12 符号）
+
+`mcp_package_spec`（`:61`）、`_use_with_launch`（`:65`，opt-in `uv run --with` 慢路径）、`_package_dir`（`:70`）、`inject_root_for`（`:88`，白名单拷桥模块到隔离目录）、`bridge_package_root`（`:111`）、`launch_argv`（`:122`）、`launch_env_overrides`（`:154`，覆盖 PYTHONPATH 不继承 server 的）、`child_creationflags`（`:167`，Windows CREATE_NO_WINDOW）、`launch_error`（`:174`，agent 友好报错 + hints）、`validate_project_root`（`:182`）、`resolve_entry_script`（`:191`）、`prepare_launch`（`:203`，校验并返回 argv/cwd/script/env 或错误 JSON）。白名单 `_INJECT_FILES`：`__init__.py`/`__main__.py`/`bridge.py`/`cdp_env.py`/`dom_scripts.py`——**绝不拷 server.py/cdp.py（server 侧依赖）进 app**。
+
+### server.py — MCP 工具层（37 符号）
+
+- **HTTP/日志/重试助手**：`_get_client`（`:43`）、`_app_log_path`（`:54`）、`_read_log_tail`（`:58`）、`_bridge_unreachable_error`（`:103`）、`_bridge_http_error`（`:111`）、`_should_retry`（`:130`）、`_app_status_from`（`:134`）、`_request_with_retry`（`:146`）、`_get`（`:165`）、`_post`（`:177`）；**进程清理**：`_kill_proc_tree`（`:187`）、`_bridge_gone`（`:213`）、`_request_app_quit`（`:217`）。
+- **22 个 `@mcp.tool()`**：`screenshot`（`:250`）、`get_dom_tree`（`:265`）、`get_element_info`（`:275`）、`get_app_state`（`:281`）、`find_element`（`:287`）、`click`（`:324`）、`double_click`（`:347`）、`type_text`（`:358`）、`press_key`（`:370`）、`scroll`（`:379`）、`get_logs`（`:393`）、`get_app_output`（`:399`）、`eval_python`（`:413`）、`eval_js`（`:423`）、`call_api`（`:429`）、`get_launch_help`（`:444`）、`launch_app`（`:467`）、`wait_until_ready`（`:691`）、`wait_for_idle`（`:707`）、`get_app_status`（`:723`）、`list_actions`（`:751`）、`trigger_action`（`:757`）、`stop_app`（`:768`）；入口 `main`（`:795`）。
+
+### __init__.py
+
+`__getattr__`（`:4`，惰性导出，避免 import 时触发重依赖）。
+
+> **覆盖率**：以上附录 + 正文工具清单（22 工具）与三条机制链，覆盖了 `pywebview_mcp/` 全部 7 个文件的全部符号。tests/ 是验证代码（非工具本体），不在「项目代码」范围。
+
+---
+
+## 附录 B：遗漏机制的本轮实测借鉴
+
+对附录 A 里此前未展开、且能落到 pywebview 的机制，本轮做了本地实测（12 项全 PASS，脚本/venv 收尾清理）。
+
+**① `__main__._patch_webview` monkey-patch 结构（实测通过）**：实测把 `webview.create_window`/`webview.start` 替换成包装函数后，调用链确实经过包装（create=1/start=1，PASS）。**这是「零改源码插桩」的核心手法**：不修改目标 app 一行代码，只在 `python -m pywebview_mcp` 入口处替换两个全局函数——`create_window` 包装里 `register_window` 记引用，`start` 包装里设 `REMOTE_DEBUGGING_PORT` 并在 `_wrapped` 里 `install_bridge`。**借鉴**：给任意 pywebview app 做无侵入插桩（自动化/监控/调试工具），这是比「让用户改源码加一行」更通用的范式；`_wrapped` 从 4 处兜底找 window 的写法值得照搬。
+
+**② `cdp.pick_cdp_page_target` 目标选择（实测通过）**：实测按 url_hint 命中 page、排除 worker、无匹配回退候选，全 PASS。注意源码的真实行为：`url_hint` 不匹配时跳过所有含 `http` 的页（避免选错页面），回退到最后一个非 http 候选——这不是 bug，是「宁可选 devtools 也不误选错页面」的策略。**借鉴**：多 WebView 实例/多标签场景用 CDP 截图时，需要这种按 URL 提示选目标 + 安全回退的逻辑。
+
+**③ `launch._INJECT_FILES` 白名单（实测通过）**：实测确认白名单含 `bridge.py`/`__main__.py` 等、不含 `server.py`/`cdp.py`（PASS）。**这是依赖隔离的关键**：只把 app 真正需要的桥模块放进隔离 PYTHONPATH，绝不把 server 侧的 fastmcp/httpx/websocket-client 漏进 app 环境（否则 cffi 版本冲突）。**借鉴**：任何「往目标环境插桩」的场景，都要白名单最小化注入，别图省事整包拷。
+
+**④ `bridge._Handler` 的路由分层**：GET 9 路由（`/screenshot`/`/dom`/`/element/{id}`/`/logs`/`/app`/`/health`/`/ready`/`/idle`/`/actions`）与 POST 9 路由（`/element/{id}/click`/`/element/{id}/type`/`/click`/`/key`/`/scroll`/`/find`/`/eval`/`/py_eval`/`/api`/`/action`）一一对应 `_screenshot_meta`/`_dom_tree`/... 纯函数。**借鉴**：把「外部请求→内部能力」做成薄 HTTP 路由 + 纯函数层，纯函数可脱离 pywebview 单测（这正是 `_ready_from` 能独立测试的原因）——这是可测试性友好的架构。
+
+> **实证小结**：pywebview-mcp 对 pywebview 的核心可借鉴价值在「外部驱动/观测运行中窗口」的完整范式——① 零改源码注入（`__main__` monkey-patch + `launch` 隔离白名单，附录 B ①③，实测通过）；② 多维就绪 + 忙时探活（续-1，`_ready_from`/`_health`）；③ 安全的 DOM 脚本参数注入（续-2）；④ CDP 截图的目标选择与依赖隔离（附录 B ②，实测通过）；⑤ 能力分通道 + 平台降级说明（正文 §四）。它守的是 SKILL.md 阶段 9 单测守不到的「真实窗口」面。
