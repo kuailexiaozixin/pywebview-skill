@@ -68,18 +68,17 @@ window.state -= on_state     # 退订
 1. **稳定 RPC 命名 + 单一入口**：不要让 JS 直接调 Python 方法名（一改名前端就崩）。做法是给业务方法打标并注册到一张表：`@api_method('user.greet')` 写入 `__ppx_api_method__`，注册时 `inspect.getmembers` 只收集打了标的，JS 侧统一走一个 `call(method, params, request_id)` 入口（`Bridge.call`）；未命中或参数不符用结构化错误返回（`BridgeError(code, message)`），不给裸异常。收益：接口名与内部方法名解耦、暴露面收敛到"打过标的"、错误可预测。这比"把整个对象投影给 JS"安全得多，正是上文安全边界要的窄接口。
 2. **同步桥适配 async 业务**：js_api 调用是同步的，业务却常是 `async def`。统一适配函数（PPX 的 `_resolve_awaitable`）：非 awaitable 直接返回；已能拿到 running loop 时 `asyncio.run`；否则开一个 daemon worker 线程跑 `asyncio.run(value)` 并 join 取结果——避免在已有事件循环的线程里直接 `asyncio.run` 抛错。配合"重活进后台线程、结果用 `run_js`/事件回投"的纪律，桥就不会阻塞 GUI 线程（见 SKILL.md 阶段 6 与本文「求值通道」节）。
 
-## 安全边界：为什么桥接必须收紧
+## 安全边界：pywebview 侧的落地映射
 
-> **适用场景**：理解"为什么令牌禁令、来源校验、最小暴露面是硬纪律"。网页在浏览器里运行在沙箱中，进了桌面壳后桥接把 JS 和本地能力连起来——一处 Web 漏洞可能被升格成本机危害。来源：Microsoft WebView2 官方 `security` 文档、Electron 官方 Security、UIC 同行评审论文（PETS25，web→跨平台迁移的语义鸿沟）。
+> **适用场景**：理解"为什么令牌禁令、来源校验、最小暴露面是硬纪律"。通用安全原则（视所有 Web 内容为不可信、拒绝泛型代理、用 JSON 传消息、按 origin 收权、禁用非必需能力）由 [WebView2 官方安全文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/security.md) 与 [pywebview 官方安全文档](../pywebview/docs/guide/security.md) 给出，本文件**不重复**，只记 pywebview 侧的落地对应关系与官方没有的两条增量证据。
 
-按信任链顺序设防，每环都假设前一环会失守：
+| 官方原则 | pywebview 侧落地 |
+|---|---|
+| 视所有 Web 内容为不可信、按 origin 收权 | `window.pywebview` 只证明在 WebView 内、不等于可信源；6.x 内建来源/令牌校验，`ALLOWED_ORIGINS` 设白名单（阶段 7） |
+| 拒绝泛型代理、只暴露窄接口 | 不要把大对象整体投影给 JS；按需暴露方法、校验参数（见上文「js_api 精细控制」） |
+| 用 JSON 传消息、最小暴露面 | 桥接返回值走序列化；敏感方法加 `@_protected`；`webview.token` 是内部令牌，**禁止业务读取或依赖** |
 
-1. **把所有 Web 内容当不可信**：桥接前先校验文档来源（`window.pywebview` 只证明是 WebView 内页面，不等于可信源）；导航、iframe、跳转都可能把页面换成别处。pywebview 6.x 已内建来源/令牌校验，`webview.token` 正是这套内部机制的一部分——**禁止业务读取或依赖它**，更不要自建绕过校验的通用代理。
-2. **拒绝泛型代理，只暴露窄接口**：不要把一个大对象整体投影给 JS（WebView2 官方明确反对 generic proxy 和 large-scope host object）；按需暴露方法、校验参数。本技能对应做法见上文「js_api 精细控制」与下文令牌禁令。
-3. **认清 XSS→RCE 的升级链**：在浏览器里 XSS 通常只是页面层问题；在带原生桥接的桌面壳里，若桥接设计不当，XSS 可借暴露的 API 读本地文件、执行命令（Electron 生态的 `nodeIntegration`/`contextIsolation`/`sandbox` 配置失当是重灾区）。pywebview 不暴露 Node，但**暴露给 JS 的每个 Python 方法都是潜在越权面**——只暴露必要的、无副作用的接口。
-4. **跨平台语义鸿沟要实测**：web→桌面迁移不是零成本的——CSP 指令执行、敏感数据的传输加密、第三方对本地文件系统的访问，在不同 WebView 引擎里语义可能偏差（UIC PETS25 论文结论）。涉及安全的策略别只在开发浏览器上验证，要在目标平台 WebView 上实测。
-
-> 一句话：桥接面越小、来源校验越严、越不依赖"浏览器默认安全"，套壳应用越接近原生应用的安全水位。
+**官方未覆盖的两条增量**：① **XSS→RCE 升级链**——浏览器里 XSS 通常只是页面层问题，在带原生桥接的桌面壳里，暴露给 JS 的每个 Python 方法都是潜在越权面（pywebview 不暴露 Node，但 Python 方法本身就是能力面）；② **跨平台语义鸿沟要实测**——CSP 执行、敏感数据传输、第三方访问本地文件系统在不同 WebView 引擎里语义可能偏差，安全策略别只在开发浏览器验证，要在目标平台 WebView 上实测。
 
 ## 令牌禁令：`webview.token` 不是公开 API
 

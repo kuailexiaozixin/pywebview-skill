@@ -197,21 +197,11 @@ webview.start(debug=True)
 
 ## Windows WebView2 Runtime（源代码运行）
 
-Windows pywebview 通常使用 Edge WebView2。项目启动器检查常见安装位置并在缺失时提示用户安装，不要在启动时静默安装运行时。安装说明见 Microsoft 官方页面：<https://developer.microsoft.com/en-us/microsoft-edge/webview2/>。
+Windows pywebview 通常使用 Edge WebView2。项目启动器检查常见安装位置并在缺失时提示用户安装，不要在启动时静默安装运行时。运行时的两种分发模式（Evergreen/Fixed）与随包文件见 [WebView2 官方分发文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/distribution.md)，各平台依赖安装见 [pywebview 官方安装文档](../pywebview/docs/guide/installation.md)。
 
 ## 版本差异（5.x → 6.x）
 
-| API / 行为 | 5.x | 6.x |
-|---|---|---|
-| `create_window` 基础窗口 | 支持 | 支持 |
-| `start(debug=True)` DevTools | 需手动配置 | 默认支持 |
-| 系统托盘 | 不支持 | 不支持（须第三方 `pystray`，见 04） |
-| Cookie 管理 | 不直接支持 | `window.get_cookies()`（无参，见 04） |
-| `start(private_mode=)` | 不支持 | 支持 |
-| `start(storage_path=)` | 不支持 | v6.1+ 支持 |
-| `easy_drag` | 不支持 | v6.2+（本机 6.2.1 实测：`create_window` 默认 `True`，6.2.1 即有，非 v6.3+） |
-
-新项目使用 6.x；依赖声明保持 `pywebview>=5.0`。先决条件核验：`importlib.metadata.version("pywebview")`（模块本身无 `__version__` 属性，读它报 AttributeError）。
+**完整的破坏性变更清单以 [pywebview 官方迁移文档](../pywebview/docs/guide/migration.md) 为准，本文件不重复**；只记两条官方文档易踩错的实测增量：① `easy_drag` 在 6.2.1 即为 `create_window` 默认 `True`（官方注明 v6.2+，别误读成 v6.3+）；② 模块本身无 `__version__` 属性，读它报 AttributeError，核验版本须用 `importlib.metadata.version("pywebview")`。新项目用 6.x，依赖声明保持 `pywebview>=5.0`。
 
 ## 冻结构建（不在本技能范围）
 
