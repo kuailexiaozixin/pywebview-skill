@@ -22,6 +22,7 @@ import logging
 import shutil
 import socket
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -333,13 +334,22 @@ def main() -> int:
         return 1
     log.info("test server ready on 127.0.0.1:%s", PORT)
 
-    window = webview.create_window(
-        "gap-demo", f"http://127.0.0.1:{PORT}/",
-        width=480, height=360, frameless=True, shadow=False, easy_drag=False,
-        min_size=(40, 40), js_api=ProbeApi(),  # 真实启用 drag-region + 形态切换场景
-    )
-    webview.start(verify, window, private_mode=True)
-    _cleanup_private_mode_dir()
+    # 根治 %SystemDrive%：给一个明确的、干净的 storage_path，绕开
+    # pywebview 6.x private_mode 下 tempfile.TemporaryDirectory().name 的坏路径
+    # （实测：默认 private_mode 会在 cwd 误建字面量目录，传 storage_path 则不会）。
+    # 用 TemporaryDirectory 对象保住引用，退出时自动回收。
+    storage = tempfile.TemporaryDirectory(prefix="pwv-probe-storage-")
+    try:
+        window = webview.create_window(
+            "gap-demo", f"http://127.0.0.1:{PORT}/",
+            width=480, height=360, frameless=True, shadow=False, easy_drag=False,
+            min_size=(40, 40), js_api=ProbeApi(),  # 真实启用 drag-region + 形态切换场景
+        )
+        webview.start(verify, window, storage_path=storage.name)
+    finally:
+        # 无论 verify/start 是否异常，都先兜底清理历史空壳，再回收 storage。
+        _cleanup_private_mode_dir()
+        storage.cleanup()
 
     ok = all(passed for _, passed, _ in RESULTS) and len(RESULTS) >= 18
     print(f"RESULT_COUNT={len(RESULTS)}", flush=True)

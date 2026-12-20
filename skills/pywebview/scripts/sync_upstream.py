@@ -6,30 +6,42 @@
     python scripts/sync_upstream.py              # 检测并同步有更新的上游
     python scripts/sync_upstream.py --force <id> # 强制重拉指定 source
 
-机制:
-  1. 读 manifest.json 中每路上游的 repo/ref/local_dir/pinned_sha
-  2. 经 git ls-remote 查询 ref 最新 commit，无变化则跳过
-  3. 下载 codeload tarball → 解包到 stage → 按 exclude 剔除 → 校验 → 原子替换 local_dir
-  4. 更新 manifest.json（pinned_sha / last_synced），追加 SYNCLOG.md
+机制（两条通道，按 source 是否带 subpath 分流）:
+  A. 常规源（无 subpath，现有 8 路）：
+     1. git ls-remote 查询 ref 最新 commit，无变化则跳过
+     2. 下载 codeload tarball → 解包到 stage → 按 exclude 剔除 → 校验 → 原子替换 local_dir
+  B. monorepo 子树源（带 subpath，如 median-browser）：三段式，不整包下载
+     1. 识别：git/trees API 只取子树清单 + blob SHA/size（纯元数据、零文件内容）
+     2. 裁剪：内存按 exclude 白名单算保留集、先打印裁剪量（不联网、不写盘）
+     3. 同步：逐 blob 取内容 + git blob SHA 逐字校验，全部通过才原地写 local_dir
+     pinned_sha 用子树 tree SHA，故同一 monorepo 其它子目录变更不会误报漂移。
+     4. 发布 EXE（带 release 块时）：从 README 的 Releases 链接锚定 repo → 读子树
+        version.txt（version/url/sha256/size）→ releases API 按 tag 前缀确认最新 →
+        下载 + SHA256/size/PE 三重校验 → 落盘；子树清理时保护 EXE 不被误删。
+  两条通道最后都更新 manifest.json（pinned_sha / last_synced / snapshot_sha256）并追加 SYNCLOG.md。
 
 约束:
   - 本脚本只写 local_dir、manifest.json、SYNCLOG.md，绝不触碰 SKILL.md / references/ 等自研文件。
-  - exclude 在同步前（解包后、替换前）执行，确保落盘产物已剔除无用文件。
+  - exclude 在同步前执行，确保落盘产物已剔除无用文件。
   - 不影响 pywebview 运行功能代码（webview/*.py、webview/js/*、webview/lib/*、interop/android/ 等）绝不出现在 exclude 中。
+  - token 从进程环境或 Windows 用户级环境变量后备读取，不落盘、不打印、不覆盖已有、不硬编码路径。
 """
 from __future__ import annotations
 
+import base64
 import fnmatch
 import gzip
 import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
+import urllib.request
 import uuid
 from datetime import date
 from pathlib import Path
@@ -54,6 +66,282 @@ def run(cmd: list[str], **kw) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True,
                           encoding="utf-8", errors="replace",
                           timeout=kw.pop("timeout", TIMEOUT), **kw)
+
+
+def _inject_github_token() -> None:
+    """把本机已登录的 GitHub token 后备注入 os.environ（不落盘、不打印、不覆盖已有）。
+
+    仅当 GH_TOKEN/GITHUB_TOKEN 均未设置时，从 Windows 用户级环境变量读取。
+    非 Windows 或读取失败静默跳过，不硬编码任何凭据或用户路径。
+    """
+    if os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN"):
+        return
+    if sys.platform != "win32":
+        return
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+            val, _ = winreg.QueryValueEx(k, "GH_TOKEN")
+        if val:
+            os.environ["GH_TOKEN"] = val
+    except Exception:
+        pass
+
+
+def _api_get(url: str) -> dict | None:
+    """GitHub REST API GET，带 token、带重试、不回显 token 或命令。"""
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    headers = {
+        "User-Agent": "pywebview-sync/1.0",
+        "Accept": "application/vnd.github+json",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    for _ in range(3):
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                return json.loads(resp.read())
+        except Exception as e:
+            last = type(e).__name__
+    print(f"    API 请求失败 ({last}): {url.split('?')[0]}")
+    return None
+
+
+def _git_blob_sha(content: bytes) -> str:
+    """计算 git blob 对象的 SHA-1（与 git/trees 返回的 blob sha 逐字比对）。"""
+    return hashlib.sha1(b"blob " + str(len(content)).encode() + b"\0" + content).hexdigest()
+
+
+def _subtree_kept(blobs: list[dict], exclude: dict) -> list[dict]:
+    """内存白名单裁剪：按 exclude 的 mandatory/media 模式过滤 blob 清单。
+
+    目录前缀（以 / 结尾）按路径前缀匹配；其余用 fnmatch。返回保留集。
+    """
+    pats = list(exclude.get("mandatory", [])) + list(exclude.get("media", []))
+    if not pats:
+        return blobs
+    dirs = [p.rstrip("/") for p in pats if p.endswith("/")]
+    files = [p for p in pats if not p.endswith("/")]
+    kept = []
+    for b in blobs:
+        rel = b["path"]
+        if any(rel == d or rel.startswith(d + "/") for d in dirs):
+            continue
+        if any(fnmatch.fnmatch(rel, p) for p in files):
+            continue
+        kept.append(b)
+    return kept
+
+
+def sync_subtree(src: dict, cfg: dict, *, force: bool = False, check_only: bool = False) -> str:
+    """同步 monorepo 子目录源（三段式：tree API 识别 → 内存裁剪 → 逐 blob 下载校验 → 原地写入）。
+
+    pinned_sha 用子树 tree SHA，故同一 monorepo 其它子目录变更不会误报本源漂移。
+    全程原地操作，不建临时/暂存目录、不整包下载、不产生本地 .git。
+    """
+    repo = src["repo"]
+    subpath = src["subpath"]
+    local_dir = SKILL_ROOT / src["local_dir"]
+    pinned = src.get("pinned_sha", "")
+
+    # ① 识别：只取清单 + blob SHA/size（纯元数据，零文件内容）
+    tree_url = (
+        f"https://api.github.com/repos/{repo}/git/trees/{src['ref']}:{subpath}"
+        f"?recursive=1"
+    )
+    tree = _api_get(tree_url)
+    if tree is None or tree.get("truncated"):
+        print(f"  [{src['id']}] 子树清单获取失败或被截断，跳过")
+        return "failed"
+    head = tree["sha"]
+    blobs = [x for x in tree["tree"] if x["type"] == "blob"]
+    size_total = sum(x.get("size", 0) for x in blobs)
+    print(f"  [{src['id']}] 子树识别 {len(blobs)} 文件 / {size_total // 1024} KB, tree {head[:12]}")
+
+    if not force and head == pinned:
+        print(f"  [{src['id']}] 已是最新 (tree {head[:12]})")
+        return "up-to-date"
+    if check_only:
+        print(f"  [{src['id']}] 需更新 (tree {pinned[:12]} -> {head[:12]})")
+        return "stale"
+
+    # ② 裁剪：内存白名单，先打印裁剪量，不联网不写盘
+    exclude = cfg.get("exclude", {}).get(src["id"], {})
+    kept = _subtree_kept(blobs, exclude)
+    print(f"  [{src['id']}] 裁剪 {len(blobs) - len(kept)} 项, 保留 {len(kept)} 项")
+
+    # ③ 下载：逐 blob 取内容 + git blob SHA 逐字校验，全部通过后才写盘
+    payloads: dict[str, bytes] = {}
+    for b in kept:
+        blob = _api_get(f"https://api.github.com/repos/{repo}/git/blobs/{b['sha']}")
+        if blob is None or blob.get("encoding") != "base64":
+            print(f"  [{src['id']}] blob 下载失败: {b['path']}")
+            return "failed"
+        content = base64.b64decode(blob["content"])
+        if _git_blob_sha(content) != b["sha"]:
+            print(f"  [{src['id']}] blob 校验不符: {b['path']}")
+            return "failed"
+        payloads[b["path"]] = content
+
+    # 原地原子写入：先删不再保留的旧文件，再逐文件覆盖写入
+    # 保护发布 EXE（不在 tree 清单里、由 sync_release_exe 单独同步），避免被当成漂移删除。
+    local_dir.mkdir(parents=True, exist_ok=True)
+    keep_set = set(payloads)
+    exe_glob = src.get("release", {}).get("exe_glob", "")
+    for old in local_dir.rglob("*"):
+        if old.is_file() and old.relative_to(local_dir).as_posix() not in keep_set:
+            if exe_glob and fnmatch.fnmatch(old.name, exe_glob):
+                continue
+            old.unlink()
+    for rel, content in payloads.items():
+        target = local_dir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
+
+    fingerprint = _snapshot_fingerprint(local_dir)
+    updates = {
+        "pinned_sha": head,
+        "last_synced": str(date.today()),
+        "snapshot_sha256": fingerprint,
+    }
+    commit_manifest(src, updates)
+    file_count = len(payloads)
+    append_synclog(
+        f"| {date.today()} | {src['id']} | subtree/tree-api | {head[:12]} | {file_count} 文件 |"
+    )
+    print(f"  [{src['id']}] 完成 ({file_count} 文件, 逐 blob 校验通过)")
+    return "synced"
+
+
+def _parse_version_file(path: Path) -> dict | None:
+    """解析项目自带的 version.txt（version/url/sha256/size 四行 key=value）。"""
+    data: dict[str, str] = {}
+    try:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or "=" not in line or line.startswith("#"):
+                continue
+            k, v = line.split("=", 1)
+            data[k.strip().lower()] = v.strip()
+    except OSError:
+        return None
+    if not all(k in data for k in ("version", "url", "sha256")):
+        return None
+    return data
+
+
+def _latest_release_version(repo: str, tag_prefix: str) -> str | None:
+    """从 releases 列表按 tag 前缀取最新版本号（去前缀），避免误取 monorepo 其它项目的 release。"""
+    rels = _api_get(f"https://api.github.com/repos/{repo}/releases?per_page=30")
+    if not isinstance(rels, list):
+        return None
+    versions = []
+    for r in rels:
+        tag = r.get("tag_name", "")
+        if tag.startswith(tag_prefix) and not r.get("draft") and not r.get("prerelease"):
+            ver = tag[len(tag_prefix):]
+            if re.fullmatch(r"[0-9]+(\.[0-9]+)*", ver):
+                versions.append(ver)
+    if not versions:
+        return None
+    return max(versions, key=lambda v: tuple(int(x) for x in v.split(".")))
+
+
+def _readme_release_repo(readme: Path) -> str | None:
+    """从 README 的 Releases 链接解析 owner/repo，作为同步来源的一致性锚点。"""
+    try:
+        text = readme.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    m = re.search(r"https://github\.com/([^/\s]+)/([^/\s]+)/releases", text)
+    return f"{m.group(1)}/{m.group(2)}" if m else None
+
+
+def sync_release_exe(src: dict, cfg: dict, *, check_only: bool = False) -> str:
+    """同步 monorepo 项目的最新发布 EXE（从 README 引用出发 + version.txt 校验 + SHA256 核对）。
+
+    流程：README 解析 releases repo（一致性锚点）→ 本地 version.txt 取 version/url/sha256/size
+    → releases API 按 tag 前缀确认 version 为最新 → 本地 EXE 命中版本+SHA256 则跳过
+    → 下载（浏览器 UA，GitHub release）→ 校验 SHA256 + size → 落盘。未引入任何第三方下载工具本体。
+    """
+    rel = src.get("release")
+    if not rel:
+        return "skipped"
+    sid = src["id"]
+    local_dir = SKILL_ROOT / src["local_dir"]
+
+    # ① README 一致性锚点：确认 README 引用的 releases repo 与 source 一致
+    readme_repo = _readme_release_repo(local_dir / rel.get("readme", "README.md"))
+    if readme_repo != src["repo"]:
+        print(f"  [{sid}] README releases repo 不一致 ({readme_repo})，跳过 EXE 同步")
+        return "failed"
+
+    # ② version.txt 是项目自带权威清单（源码同步已落盘），拿 version/url/sha256/size
+    vf = _parse_version_file(local_dir / rel["version_file"])
+    if vf is None:
+        print(f"  [{sid}] version.txt 缺失或字段不全，跳过 EXE 同步")
+        return "failed"
+    version, url, want_sha = vf["version"], vf["url"], vf["sha256"].lower()
+    want_size = int(vf["size"]) if vf.get("size", "").isdigit() else None
+
+    # ③ releases API 按 tag 前缀确认 version.txt 就是最新（防 version.txt 滞后）
+    latest = _latest_release_version(src["repo"], rel["tag_prefix"])
+    if latest is None:
+        print(f"  [{sid}] 无法确认最新 release，跳过 EXE 同步")
+        return "failed"
+    if version != latest:
+        print(f"  [{sid}] version.txt({version}) 落后于最新 release({latest})，等待源码同步")
+        return "stale"
+
+    # ④ 本地已有同版本且 SHA256 一致 → 跳过
+    exe_name = f"dj.MedianBrowser-v{version}.exe"
+    local_exe = local_dir / exe_name
+    if local_exe.is_file():
+        have_sha = hashlib.sha256(local_exe.read_bytes()).hexdigest()
+        size_ok = (want_size is None or local_exe.stat().st_size == want_size)
+        if have_sha == want_sha and size_ok:
+            print(f"  [{sid}] EXE 已是最新 (v{version}, SHA256 匹配)")
+            return "up-to-date"
+    if check_only:
+        print(f"  [{sid}] EXE 需更新 (v{rel.get('release_version', '?')} -> v{version})")
+        return "stale"
+
+    # ⑤ 下载（urls 来自 version.txt，仅接受 GitHub release 域名）
+    if not url.startswith("https://github.com/") or "/releases/download/" not in url:
+        print(f"  [{sid}] version.txt url 非 GitHub release 链接，拒绝下载")
+        return "failed"
+    print(f"  [{sid}] 下载 EXE v{version} ...")
+    req = urllib.request.Request(url, headers={"User-Agent": "pywebview-sync/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=DOWNLOAD_TIMEOUT) as resp:
+            data = resp.read()
+    except Exception as e:
+        print(f"  [{sid}] EXE 下载失败: {type(e).__name__}")
+        return "failed"
+
+    # ⑥ 校验 SHA256 + size + PE 头，全部通过才落盘
+    if hashlib.sha256(data).hexdigest() != want_sha:
+        print(f"  [{sid}] EXE SHA256 校验不符，丢弃")
+        return "failed"
+    if want_size is not None and len(data) != want_size:
+        print(f"  [{sid}] EXE size 校验不符，丢弃")
+        return "failed"
+    if not data.startswith(b"MZ"):
+        print(f"  [{sid}] EXE 非 PE 文件，丢弃")
+        return "failed"
+
+    # 先删本项目的旧版 EXE（按 exe_glob），再写新版
+    for old in local_dir.glob(rel["exe_glob"]):
+        if old.name != exe_name:
+            old.unlink()
+    local_exe.write_bytes(data)
+    commit_manifest(src, {"release": {**rel, "release_version": version, "release_sha256": want_sha}})
+    append_synclog(
+        f"| {date.today()} | {sid} | release-exe | v{version} | {len(data)//1024} KB |"
+    )
+    print(f"  [{sid}] EXE 同步完成 (v{version}, {len(data)//1024} KB, SHA256 校验通过)")
+    return "synced"
 
 
 def load_manifest() -> dict:
@@ -366,6 +654,7 @@ def sync_one(src: dict, cfg: dict, *, force: bool = False, check_only: bool = Fa
 
 def main() -> None:
     import argparse
+    _inject_github_token()
     parser = argparse.ArgumentParser(description="pywebview 技能上游同步")
     parser.add_argument("--check", action="store_true", help="仅检测，不替换")
     parser.add_argument("--force", nargs="+", metavar="ID", help="强制重拉指定 source")
@@ -382,8 +671,17 @@ def main() -> None:
         src_id = src.get("id", "")
         if force_ids and src_id not in force_ids:
             continue
-        status = sync_one(src, cfg, force=bool(force_ids), check_only=args.check)
-        results.append((src_id, status))
+        if src.get("subpath"):
+            status = sync_subtree(src, cfg, force=bool(force_ids), check_only=args.check)
+            results.append((src_id, status))
+            # 发布 EXE 同步作为子树源的后置步骤：--check 只读检测，同步模式才落盘。
+            # check_only 下源码可能尚未落盘（version.txt 缺失），此时跳过 EXE 检测。
+            if src.get("release") and (not args.check or (SKILL_ROOT / src["local_dir"] / src["release"]["version_file"]).is_file()):
+                exe_status = sync_release_exe(src, cfg, check_only=args.check)
+                results.append((f"{src_id}-exe", exe_status))
+        else:
+            status = sync_one(src, cfg, force=bool(force_ids), check_only=args.check)
+            results.append((src_id, status))
 
     print("=" * 50)
     for sid, st in results:

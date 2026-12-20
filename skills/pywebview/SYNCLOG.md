@@ -23,3 +23,7 @@
 | 2026-11-26 | KLinePlayground | tarball | 6b2166d4be20 | 33 文件 |
 | 2026-11-26 | littodoo | tarball | bcd646a93a7a | 30 文件 |
 | 2026-11-29 | pywebview-mcp | tarball | 0da11a2671da | 21 文件 |
+| 2026-12-20 | median-browser | subtree/tree-api | d859ff62e031 | 22 文件 |
+| 2026-12-20 | median-browser | subtree/tree-api | d859ff62e031 | 22 文件 |
+| 2026-12-20 | median-browser | release-exe | v1.3.3 | 488 KB |
+| 2026-12-20 | median-browser | subtree/tree-api | d859ff62e031 | 22 文件 |

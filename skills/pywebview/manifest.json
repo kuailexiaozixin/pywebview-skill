@@ -122,6 +122,12 @@
         "uv.lock"
       ],
       "_note": "Playwright 式 MCP 服务器（驱动/截图运行中窗口的外部验证工具，非 pywebview 使用示例）：保留 launch/CDP/桥 三件套 + tests + 自带 skills/ 文档 + examples/；剔除 VCS 与生成 lockfile"
+    },
+    "median-browser": {
+      "mandatory": [
+        ".gitignore"
+      ],
+      "_note": "跨栈对照案例（Rust 原生 Win32 + webview2-com 直连 WebView2，非 pywebview 应用）：monorepo 子树走三段式同步；保留全部源码/文档/图标/构建脚本（供源码级解读），仅剔除 VCS 元文件"
     }
   },
   "sources": [
@@ -191,6 +197,25 @@
       "pinned_sha": "0da11a2671da04c4b48e1d8c2c87d6344b63d893",
       "last_synced": "2026-11-29",
       "snapshot_sha256": "a460bd0fb3a1a7c6de940871a7907664c7572abc457c0f1d212d6271f67f55f7"
+    },
+    {
+      "id": "median-browser",
+      "local_dir": "examples/median-browser",
+      "repo": "djbadboy-56959566-qq-com/soft",
+      "ref": "main",
+      "subpath": "median-browser",
+      "pinned_sha": "d859ff62e031713d31b2c6dfe12ba807c207f3b2",
+      "last_synced": "2026-12-20",
+      "snapshot_sha256": "ca69483aade59eaa6768776bbb46dcdfdf11284c60acceb144725bd76f030f41",
+      "release": {
+        "tag_prefix": "median-browser-v",
+        "version_file": "update/version.txt",
+        "exe_glob": "dj.MedianBrowser-v*.exe",
+        "readme": "README.md",
+        "release_version": "1.3.3",
+        "release_sha256": "f13b5bb2aec01f31f71195a8cb837a5d216be091866d5b7845e36a48757fb31a"
+      },
+      "_note": "跨栈对照案例：非 pywebview 应用、无 Python 依赖；Rust 原生 WebView2 实现，仅作 WebView2 能力边界与原生外壳对照，勿复用代码。license 声明不清，仅作内部参考、不外发代码。release 块：从 README 引用的 Releases 页+version.txt 自动同步最新 EXE（SHA256 校验），随源码同步一并落盘。"
     }
   ]
 }

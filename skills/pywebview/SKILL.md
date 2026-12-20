@@ -37,7 +37,7 @@ license: MIT
 本技能的所有代码目录（`pywebview/`、`examples/*/`）是**上游快照**，通过 manifest 驱动的同步机制跟踪更新：
 
 ```
-manifest.json（8 个 source + per-source exclude 规则；PPX 手工策展不登记、不随 sync）
+manifest.json（逐 source 登记 + per-source exclude 规则；PPX 手工策展不登记、不随 sync；median-browser 为 monorepo 子树源、走三段式逐 blob 同步）
     ↓
 scripts/sync_upstream.py（检测远端 HEAD vs pinned_sha → 下载 tarball → 排除 → 原子替换 → 更新 manifest）
     ↓
@@ -60,7 +60,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 * `manifest.json` 的 `exclude` 列表在同步替换前剔除无用文件（.git/、CI 配置、文档构建产物、品牌素材），**不影响 pywebview 运行功能代码**
 
-* `CODEMAP.md`、`examples/解读/`（示例解读文档集：总索引 + 共性模式 + 8 篇深度解读）、`SKILL.md`、`manifest.json`、`SYNCLOG.md` 是**自研编排文件**，绝不随上游替换；`references/` 下的自研文档（`01-window-and-lifecycle.md` ~ `06-window-qa-tooling.md`）与 `scripts/` 的 `ui_window_verify.py` / `ui_automate.py` / `pywebview_capability_probe.py` / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`shared/` 通用主模板 + `backends/` 四后端专属模板 + 蓝图）同属自研内容，同样不随 `sync` 替换
+* `CODEMAP.md`、`examples/解读/`（示例解读文档集：总索引 + 共性模式 + 逐条目的深度解读）、`SKILL.md`、`manifest.json`、`SYNCLOG.md` 是**自研编排文件**，绝不随上游替换；`references/` 下的自研文档（`01-window-and-lifecycle.md` ~ `06-window-qa-tooling.md`）与 `scripts/` 的 `ui_window_verify.py` / `ui_automate.py` / `pywebview_capability_probe.py` / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`shared/` 通用主模板 + `backends/` 四后端专属模板 + 蓝图）同属自研内容，同样不随 `sync` 替换
 
 * 功能代码锚点（`track_upstream.py` 第 2 线）：`webview/__init__.py`、`webview/js/api.js`、`webview/platforms/edgechromium.py`、`webview/window.py` 必须存在
 
@@ -71,7 +71,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 **写应用前**（"这个 API 怎么用"）：
 
 1. 先翻 `CODEMAP.md` §7.1（上游 mini 示例的路由表）找对应功能面的脚本
-2. 再看 [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) 的"按功能面索引"找完整项目中的落地方式；要对某个项目做**机制级深度解读**（架构/设计思想/源码符号/可借鉴实践/局限批判），读 `examples/解读/` 下对应一篇（8 个示例各一篇，见 [解读总索引](examples/解读/README.md)）
+2. 再看 [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) 的"按功能面索引"找完整项目中的落地方式；要对某个项目做**机制级深度解读**（架构/设计思想/源码符号/可借鉴实践/局限批判），读 `examples/解读/` 下对应一篇（每个条目各一篇，含末尾的跨栈对照案例 median-browser，见 [解读总索引](examples/解读/README.md)）
 3. 窗口形态 / 首帧遮罩查 [03 DOM 与样式](references/03-dom-and-styling.md)；托盘 / 任务栏 / 全局热键 / 单实例查 [04 原生交互](references/04-native-interaction.md)；高频投递与求值纪律查 [02 JS↔Python 桥接](references/02-js-python-bridge.md)
 
 **排异常时**（"为什么 X 行为不对"）：
@@ -86,6 +86,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 1. [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) §架构设计原则（7 条）——前后端分离 / 模块依赖方向 / 层次化设计
 2. [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) §线程模型 + §桥接通信 4 种模式
 3. `CODEMAP.md` §1 模块地图 + §3 不变式
+4. 想知道"pywebview 之下的 WebView2 原生层能做什么 / 桥接与安全面的裸形态"，读 [median-browser 对照解读](examples/解读/09-median-browser.md)（跨栈对照、非 pywebview 示例，仅作机制参照、勿复用代码）
 
 **打包部署时**：
 
@@ -99,7 +100,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 ## 使用工作流 SOP
 
-> 借鉴本技能 8 个条目（[examples/](examples/)，7 个应用/框架 + pywebview-mcp 验证工具）与上游源码机制（[CODEMAP.md](CODEMAP.md)）。每阶段标「看哪个示例/文件」作出处；**判据不满足就停在本步解决，不进下一步**。
+> 借鉴本技能 [examples/](examples/) 下的各个条目（应用/框架 + pywebview-mcp 验证工具 + median-browser 跨栈对照案例）与上游源码机制（[CODEMAP.md](CODEMAP.md)）。每阶段标「看哪个示例/文件」作出处；**判据不满足就停在本步解决，不进下一步**。
 
 ### 阶段 0 · 需求分析（先定「要什么」，驱动后续所有选择）
 
@@ -117,7 +118,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 **判据**：能一句话说清「什么平台、装什么、怎么连、发给谁」，并已判定用不用 pywebview。说不清先补需求，不进入编码。
 
-> 本技能的材料分布：上游源码快照在 `pywebview/`（禁手改，`CODEMAP.md` 为模块路由，`manifest.json`/`SYNCLOG.md` 为同步清单与日志）；示例集在 `examples/`，其解读文档集在 `examples/解读/`（[总索引](examples/解读/README.md) + [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) 按功能面索引与横切主题 + 8 篇按项目分的机制级深度解读）；bootstrap 与质检脚本、原生窗口参考分别登记在阶段 2、阶段 9 的「看哪」。阶段 1 先看 `CODEMAP.md` §7.1 与示例集定环境。
+> 本技能的材料分布：上游源码快照在 `pywebview/`（禁手改，`CODEMAP.md` 为模块路由，`manifest.json`/`SYNCLOG.md` 为同步清单与日志）；示例集在 `examples/`，其解读文档集在 `examples/解读/`（[总索引](examples/解读/README.md) + [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) 按功能面索引与横切主题 + 逐条目分的机制级深度解读）；bootstrap 与质检脚本、原生窗口参考分别登记在阶段 2、阶段 9 的「看哪」。阶段 1 先看 `CODEMAP.md` §7.1 与示例集定环境。
 
 ### 阶段 1 · 环境与依赖（先探后写）
 
