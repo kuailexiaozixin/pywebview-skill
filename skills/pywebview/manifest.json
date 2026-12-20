@@ -144,8 +144,9 @@
       "local_dir": "pywebview",
       "repo": "r0x0r/pywebview",
       "ref": "master",
-      "pinned_sha": "696dfe67edc7fa597ff5c7758b14e6dc461e5c9e",
-      "last_synced": "2026-11-26"
+      "pinned_sha": "3b5606715bb35467d96a3d831de37b920af4e993",
+      "last_synced": "2026-12-20",
+      "snapshot_sha256": "550b1a6dac0be41cd8e89da85d9612dfa48d93ac9e2653b3d77243a27e89b500"
     },
     {
       "id": "pywebview-react-boilerplate",
@@ -160,8 +161,9 @@
       "local_dir": "examples/StellarHub",
       "repo": "estebanarosemena/StellarHub",
       "ref": "main",
-      "pinned_sha": "4ca400d48539b22f409ce09f5e37a0b432d61d5a",
-      "last_synced": "2026-11-26"
+      "pinned_sha": "539ff2ef459cadaf3c93a789109c86ac3d5e7d69",
+      "last_synced": "2026-12-20",
+      "snapshot_sha256": "5fbd9d38edf699c0ab4ac9b8d5108648589f3a56a0f32725d0f4a78a9fb624cc"
     },
     {
       "id": "watermark-remover-ai",
@@ -176,8 +178,9 @@
       "local_dir": "examples/AutoRewarder",
       "repo": "safarsin/AutoRewarder",
       "ref": "main",
-      "pinned_sha": "ffbe0fe0b4196911318c53bf37b4c9739031f4e6",
-      "last_synced": "2026-11-26"
+      "pinned_sha": "c7d1bb82109cbcf19b76c56cee811e290f204227",
+      "last_synced": "2026-12-20",
+      "snapshot_sha256": "b00582a2a3aacd54ad247482f3840da0e15a4d31e724565a2b210a3d30d0a4cc"
     },
     {
       "id": "KLinePlayground",
@@ -212,16 +215,16 @@
       "repo": "djbadboy-56959566-qq-com/soft",
       "ref": "main",
       "subpath": "median-browser",
-      "pinned_sha": "d859ff62e031713d31b2c6dfe12ba807c207f3b2",
+      "pinned_sha": "548264cf1123fe19fb0dce927ac868043e19a6b2",
       "last_synced": "2026-12-20",
-      "snapshot_sha256": "ca69483aade59eaa6768776bbb46dcdfdf11284c60acceb144725bd76f030f41",
+      "snapshot_sha256": "d924ad8c6de0de43e26961b8fa34a73793b188e63d60f22f319b1a10a07e9284",
       "release": {
         "tag_prefix": "median-browser-v",
         "version_file": "update/version.txt",
         "exe_glob": "dj.MedianBrowser-v*.exe",
         "readme": "README.md",
-        "release_version": "1.3.3",
-        "release_sha256": "f13b5bb2aec01f31f71195a8cb837a5d216be091866d5b7845e36a48757fb31a"
+        "release_version": "1.4.0",
+        "release_sha256": "4cb2e6522d40b0642a26bd3e970f12f0ad65341dd0d85ab5a687f6650ee4f320"
       },
       "_note": "跨栈对照案例：非 pywebview 应用、无 Python 依赖；Rust 原生 WebView2 实现，仅作 WebView2 能力边界与原生外壳对照，勿复用代码。license 声明不清，仅作内部参考、不外发代码。release 块：从 README 引用的 Releases 页+version.txt 自动同步最新 EXE（SHA256 校验），随源码同步一并落盘。"
     },

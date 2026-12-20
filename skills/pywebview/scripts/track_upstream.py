@@ -12,6 +12,7 @@
 """
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import subprocess
@@ -39,10 +40,18 @@ def latest_sha(repo: str, ref: str) -> str | None:
     return None
 
 
-def _fingerprint(local_dir: Path) -> str:
+def _fingerprint(local_dir: Path, exclude_globs: tuple[str, ...] = ()) -> str:
+    """对 local_dir 下所有文件计算 SHA-256 指纹。
+
+    必须与 sync_upstream._snapshot_fingerprint 口径一致：发布 EXE 由 release 块的
+    release_sha256 独立管理，版本随新发布变化，算进源码快照指纹会导致 EXE 更新后
+    指纹失配、误报「本地被改」。故按 exe_glob 排除。
+    """
     h = hashlib.sha256()
     for p in sorted(local_dir.rglob("*")):
         if p.is_file():
+            if exclude_globs and any(fnmatch.fnmatch(p.name, g) for g in exclude_globs):
+                continue
             rel = p.relative_to(local_dir).as_posix()
             h.update(rel.encode())
             h.update(p.read_bytes()[:1024])
@@ -137,7 +146,8 @@ def track() -> bool:
             all_ok = False
             continue
         if snap:
-            actual = _fingerprint(local_dir)
+            exe_glob = src.get("release", {}).get("exe_glob", "")
+            actual = _fingerprint(local_dir, (exe_glob,) if exe_glob else ())
             if actual == snap:
                 print(f"  [OK] {sid}: snapshot fingerprint matches")
             else:

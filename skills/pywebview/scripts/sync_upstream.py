@@ -199,7 +199,9 @@ def sync_subtree(src: dict, cfg: dict, *, force: bool = False, check_only: bool 
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
 
-    fingerprint = _snapshot_fingerprint(local_dir)
+    # 源码快照指纹排除发布 EXE（EXE 由 release_sha256 独立管理，避免版本更新后 track 误报本地被改）。
+    exe_glob = src.get("release", {}).get("exe_glob", "")
+    fingerprint = _snapshot_fingerprint(local_dir, (exe_glob,) if exe_glob else ())
     updates = {
         "pinned_sha": head,
         "last_synced": str(date.today()),
@@ -517,11 +519,18 @@ def apply_exclude(stage: Path, patterns: dict) -> tuple[int, int]:
     return removed, freed
 
 
-def _snapshot_fingerprint(stage: Path) -> str:
-    """对 stage 下所有文件计算 SHA-256 指纹。"""
+def _snapshot_fingerprint(stage: Path, exclude_globs: tuple[str, ...] = ()) -> str:
+    """对 stage 下所有文件计算 SHA-256 指纹。
+
+    exclude_globs：要排除的文件名通配（如发布 EXE）。发布产物由 release 块的
+    release_sha256 独立管理、版本随新发布变化；若算进源码快照指纹，EXE 一更新
+    就会让本指纹与 manifest 失配，track 误报「本地被改」。故计算源码指纹时排除。
+    """
     h = hashlib.sha256()
     for p in sorted(stage.rglob("*")):
         if p.is_file():
+            if exclude_globs and any(fnmatch.fnmatch(p.name, g) for g in exclude_globs):
+                continue
             rel = p.relative_to(stage).as_posix()
             h.update(rel.encode())
             h.update(p.read_bytes()[:1024])
@@ -590,7 +599,9 @@ def sync_one(src: dict, cfg: dict, *, force: bool = False, check_only: bool = Fa
 
     print(f"  [{src['id']}] {pinned[:12]} -> {head[:12]}")
     if check_only:
-        return "up-to-date"
+        # 检测到远端有更新：必须返回 stale，与 sync_subtree 口径一致。
+        # 曾误返回 up-to-date，导致 --check 汇总显示 = up-to-date 与检测行矛盾。
+        return "stale"
 
     # 下载 + 解包
     print(f"  [{src['id']}] downloading {repo}@{head[:8]} ...")
@@ -685,7 +696,7 @@ def main() -> None:
 
     print("=" * 50)
     for sid, st in results:
-        icon = {"synced": "V", "up-to-date": "=", "failed": "X"}.get(st, "?")
+        icon = {"synced": "V", "up-to-date": "=", "stale": "^", "failed": "X"}.get(st, "?")
         print(f"  {icon} {sid}: {st}")
 
     if any(st == "failed" for _, st in results):
