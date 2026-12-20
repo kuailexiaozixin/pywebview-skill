@@ -22,7 +22,7 @@
       """等 WebView2 首帧渲染完成（loaded 事件），再放行截图/DOM 断言。
       在 pywebview 工作线程里调用（webview.start(func, args) 传进来的那个）。"""
       loaded = threading.Event()
-      window.events.loaded += lambda: loaded.set()      # __iadd__ 订阅，window.py:164
+      window.events.loaded += lambda: loaded.set()      # __iadd__ 订阅，window.py
       return loaded.wait(timeout)                       # 等价于 window.events.loaded.wait(timeout)
 
   # 用法：run_checks(window, args) 内

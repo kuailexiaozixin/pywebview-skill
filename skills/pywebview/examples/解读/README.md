@@ -237,11 +237,11 @@ pywebview 的 GUI 事件循环（Qt / Cocoa / WinForms 的 `exec()` / `run()`）
 
 `window.evaluate_js(code)` 是**同步阻塞调用**——它等待 WebView2/WebKit 执行完 `code` 并返回结果。如果执行时窗口正在销毁（`destroy()` 已触发、WebView 进程即将退出），调用会**永远等待**。
 
-**规则**: 在 `events.closed` 回调或 `destroy()` 前后，不要调用 `evaluate_js`；大量推送要用有界队列 + 超时 + 冻结检测。两种真实实现（StellarHub 的 `_since`/Condition 防冻结引擎、AutoRewarder 的销毁期禁调用）见[第 4 篇](04-stellarhub.md)与[第 3 篇](03-autorewarder.md)。
+**规则**: 在 `events.closed` 回调或 `destroy()` 前后，不要调用 `evaluate_js`；大量推送要用有界队列 + 超时 + 冻结检测。两种真实实现（StellarHub 的 `_since`/Condition 防冻结引擎、AutoRewarder 的销毁期禁调用）见[第 4 篇](04-stellarhub.md) 与[第 3 篇](03-autorewarder.md)。
 
 ### JS 桥接初始化竞态
 
-`window.pywebview` 对象由 webview 运行时**异步注入**——HTML 的 `<script>` 执行时它可能尚不存在。**规则**: 任何 JS 代码访问 `window.pywebview` 前必须处理"尚未注入"的情况（`pywebviewready` 监听 + 轮询 fallback）。两种实现见[第 2 篇](02-watermark-remover-ai.md)与[第 1 篇](01-react-boilerplate.md)。
+`window.pywebview` 对象由 webview 运行时**异步注入**——HTML 的 `<script>` 执行时它可能尚不存在。**规则**: 任何 JS 代码访问 `window.pywebview` 前必须处理"尚未注入"的情况（`pywebviewready` 监听 + 轮询 fallback）。两种实现见[第 2 篇](02-watermark-remover-ai.md) 与[第 1 篇](01-react-boilerplate.md)。
 
 ### 文件对话框取消
 

@@ -144,12 +144,12 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 
 ## 源码级机制链：框架如何封装 create_window/start
 
-沿 `application.py` + `bridge.py` 的真实行号串起"开发者调 run() → 框架建窗 → 桥接注册"：
+沿 `application.py` + `bridge.py` 的真实符号串起"开发者调 run() → 框架建窗 → 桥接注册"：
 
-1. **入口 run()**（`application.py:64-107`）：`run(dev=False, cef=False)` 封装了全部窗口生命周期；第 84 行 `screen = webview.screens[0]` 取主屏，第 87 行 `self.window = webview.create_window(...)` 建窗，第 107 行 `webview.start(debug=dev, http_server=True, gui="cef" if cef else None)`——开发者从不接触这三行，框架代劳。
+1. **入口 run()**（`application.py`）：`run(dev=False, cef=False)` 封装了全部窗口生命周期； `screen = webview.screens[0]` 取主屏， `self.window = webview.create_window(...)` 建窗， `webview.start(debug=dev, http_server=True, gui="cef" if cef else None)`——开发者从不接触这三行，框架代劳。
 
 ```python
-# application.py:84-107（结构摘录）
+# application.py（结构摘录）
 screen = webview.screens[0]
 # ... 按分辨率比例算尺寸 ...
 self.window = webview.create_window(
@@ -158,11 +158,11 @@ self.window = webview.create_window(
 webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 ```
 
-2. **桥注册**（`application.py:30, 36-37, 40-62`）：构造时 `_register_core_api()`（第 30 行）；用户的 `register_api(api)`（第 36 行）转给 `self.bridge.register_api(api)`（第 37 行）；核心 API 用 `self.bridge.register(name, handler)`（第 62 行）逐个登记。
+2. **桥注册**（`application.py`）：构造时 `_register_core_api()`；用户的 `register_api(api)`转给 `self.bridge.register_api(api)`；核心 API 用 `self.bridge.register(name, handler)`逐个登记。
 
-3. **单一 RPC 门**（`bridge.py:24-31, 52-62, 140-146`）：`@api_method('user.greet')` 打标写入 `__ppx_api_method__`（第 31 行）；`register_api`（第 52 行）用 `inspect.getmembers` 只收打了标的；`Bridge.call`（第 62 行）是统一入口；`JavascriptAPI.call`（第 146 行）是暴露给 pywebview 的门面——**JS 只见一个对象一个方法**。
+3. **单一 RPC 门**（`bridge.py`）：`@api_method('user.greet')` 打标写入 `__ppx_api_method__`；`register_api`用 `inspect.getmembers` 只收打了标的；`Bridge.call`是统一入口；`JavascriptAPI.call`是暴露给 pywebview 的门面——**JS 只见一个对象一个方法**。
 
-4. **async 适配**（`bridge.py:114-126`）：`_resolve_awaitable(value)` 把 async 业务方法的结果在 worker 线程里 resolve（第 126 行 `run()`），让同步的 pywebview js_api 能承载异步业务——这是框架最精巧的一处。
+4. **async 适配**（`bridge.py`）：`_resolve_awaitable(value)` 把 async 业务方法的结果在 worker 线程里 resolve（ `run()`），让同步的 pywebview js_api 能承载异步业务——这是框架最精巧的一处。
 
 **链条结论**：`开发者 run() → screens→create_window→start（框架代劳）→ bridge 注册（打标反射）→ JS call 单门 → async 适配 worker`。这个"把 pywebview 包成框架"的层次结构是本摘录相对其它示例的独特价值。
 
@@ -208,10 +208,10 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 
 ### 续-4 doctor / packaging / scaffold / dev：工程化配套（○ 中价值）
 
-- **doctor**（`commands/doctor.py:55-120`）：`collect_checks` 生成一份体检清单——项目格式版本、Python `>=3.10`、Node `>=22.13.0`、pnpm `[11,12)` 范围（`_at_least`/`_in_range`，`:36/:45`）、依赖包存在性、目录/图标资源、`ppx.lock` 与 `ppx.toml` 一致性、平台打包工具（macOS `hdiutil`+`dmgbuild` / Windows `Inno Setup 6` / Linux `dpkg-deb`）。**借鉴**：pywebview 应用打包前可照此做「环境自检」，把打包失败提前到体检阶段暴露。
+- **doctor**（`commands/doctor.py`）：`collect_checks` 生成一份体检清单——项目格式版本、Python `>=3.10`、Node `>=22.13.0`、pnpm `[11,12)` 范围（`_at_least`/`_in_range`，`:36/:45`）、依赖包存在性、目录/图标资源、`ppx.lock` 与 `ppx.toml` 一致性、平台打包工具（macOS `hdiutil`+`dmgbuild` / Windows `Inno Setup 6` / Linux `dpkg-deb`）。**借鉴**：pywebview 应用打包前可照此做「环境自检」，把打包失败提前到体检阶段暴露。
 - **packaging**（`packaging/installer.py`）：`create_installer`（`:28`）→ 三端 `_macos`(`:65`)/`_windows`(`:91`)/`_linux`(`:154`)，`verify_installer`（`:44`）回验产物；`packaging/spec.py` 生成 PyInstaller `.spec`。**借鉴**：与技能 [07 打包文档](../../references/07-pyinstaller-intergration.md) 主题呼应——三端打包链的组织方式可参考，但技能打包约定以 Inno Setup 安装包为唯一交付物。
-- **scaffold**（`scaffold.py:28-72`）：`create_project` 按 `vanilla/vue/react/angular` 生成多前端脚手架 + `_config`/`_lock`；`dev.py`（`:16/:29/:48`）子进程起 dev server + 端口等待 + 优雅停止。**借鉴**：多前端模板与 dev 进程管理是框架内部能力，做 pywebview 应用生成器时参考。
-- **settings**（`settings.py:108-124`）：11 个 frozen dataclass 分层配置，`app_id`/`app_data_dir`/`download_dir`（`:293/:297/:308`）派生数据路径。**借鉴**：配置分层与「数据目录派生」是 pywebview 应用组织用户数据的好范式（对应技能「数据目录 EXE 同级为主、APPDATA 备选」约定）。
+- **scaffold**（`scaffold.py`）：`create_project` 按 `vanilla/vue/react/angular` 生成多前端脚手架 + `_config`/`_lock`；`dev.py`（`:16/:29/:48`）子进程起 dev server + 端口等待 + 优雅停止。**借鉴**：多前端模板与 dev 进程管理是框架内部能力，做 pywebview 应用生成器时参考。
+- **settings**（`settings.py`）：11 个 frozen dataclass 分层配置，`app_id`/`app_data_dir`/`download_dir`（`:293/:297/:308`）派生数据路径。**借鉴**：配置分层与「数据目录派生」是 pywebview 应用组织用户数据的好范式（对应技能「数据目录 EXE 同级为主、APPDATA 备选」约定）。
 
 > **实证小结**：PPX 对 pywebview 的核心可借鉴价值有三层——① 桥接安全（打标反射 + 结构化错误 + async 适配，§四）；② 原生窗口 API 封装（SystemService，实测 API 齐全）；③ 工程化配套（原子存储/自更新/体检/打包，实测存储与窗口部分通过）。它作为「框架」而非「应用」，价值在「把 pywebview 包成产品级脚手架」的层次结构，而非某个单独 API——这正是它区别于其它 7 个示例的独特之处。
 
@@ -219,7 +219,7 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 
 ## 附录 A：ppx_py 完整源码符号地图（囊括全部代码）
 
-> 本附录按文件列出 `ppx_py/` 的**全部**类/函数/方法（`:行号`），确保「所有代码」逐符号可定位。职责一句话概括；机制级展开见正文对应章节。这是纯索引，不重复正文。
+> 本附录按文件列出 `ppx_py/` 的**全部**类/函数/方法，确保「所有代码」逐符号可定位。职责一句话概括；机制级展开见正文对应章节。这是纯索引，不重复正文。
 
 ### application.py — 应用生命周期（8 符号）
 

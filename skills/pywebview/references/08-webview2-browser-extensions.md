@@ -86,10 +86,10 @@ Task<IReadOnlyList<CoreWebView2BrowserExtension>> GetBrowserExtensionsAsync()
 
 | 版本 | 事件 | 出处 |
 |---|---|---|
-| SDK 1.0.1988 prerelease | 首次引入"Support for browser extensions in WebView2"，Win32 侧在 `ICoreWebView2ExperimentalEnvironmentOptions`（实验接口） | `release-notes/sdk/1-0-1988-prerelease.md:140` |
-| SDK 1.0.2194 prerelease | 开关进入正式接口 `ICoreWebView2EnvironmentOptions6` | `release-notes/sdk/1-0-2194-prerelease.md:70` |
-| SDK 1.0.2526 prerelease | 修复 WinRT 投影缺失 `AreBrowserExtensionsEnabled` | `release-notes/sdk/1-0-2526-prerelease.md:202` |
-| Runtime 134 / 135 | 修复"用 `AddBrowserExtensionAsync` 后扩展不再被禁用，与开发者模式无关"（issue #5113） | `release-notes/runtime/134.md:21`、`135.md:33` |
+| SDK 1.0.1988 prerelease | 首次引入"Support for browser extensions in WebView2"，Win32 侧在 `ICoreWebView2ExperimentalEnvironmentOptions`（实验接口） | `release-notes/sdk/1-0-1988-prerelease.md` |
+| SDK 1.0.2194 prerelease | 开关进入正式接口 `ICoreWebView2EnvironmentOptions6` | `release-notes/sdk/1-0-2194-prerelease.md` |
+| SDK 1.0.2526 prerelease | 修复 WinRT 投影缺失 `AreBrowserExtensionsEnabled` | `release-notes/sdk/1-0-2526-prerelease.md` |
+| Runtime 134 / 135 | 修复"用 `AddBrowserExtensionAsync` 后扩展不再被禁用，与开发者模式无关"（issue #5113） | `release-notes/runtime/134.md`、`135.md` |
 
 **判断**：要用稳定的非实验接口，SDK 至少 1.0.2194；要规避早期禁用行为 bug，Runtime 134/135 之后更稳。本机随 pywebview 的 Core.dll 是 1.0.4370，远超这些门槛，API 完整可用。
 
@@ -99,10 +99,10 @@ pywebview 6.2.1 的 Windows 有两个 WebView2 后端，**对扩展开关的支�
 
 | 后端 | 环境创建方式 | `CoreWebView2EnvironmentOptions` | 扩展开关接入点 |
 |---|---|---|---|
-| `edgechromium.py`（`WinFormsEdgeChrome`，`edgechromium.py:60-83`） | `CoreWebView2CreationProperties()` | **不构造** | 无——该类只设 BrowserExecutableFolder/UserDataFolder/IsInPrivateMode/AdditionalBrowserArguments，没有 options 入口 |
-| `winui3.py`（`winui3.py:360-376`） | `CoreWebView2Environment.create_with_options_async(browserExecutableFolder, userDataFolder, env_options)` | **构造了**（`winui3.py:360`） | **有**——`env_options` 这个对象就是设置 `AreBrowserExtensionsEnabled` 的天然位置 |
+| `edgechromium.py`（`WinFormsEdgeChrome.__init__`） | `CoreWebView2CreationProperties()` | **不构造** | 无——该类只设 BrowserExecutableFolder/UserDataFolder/IsInPrivateMode/AdditionalBrowserArguments，没有 options 入口 |
+| `winui3.py`（`WinUI3WebView` 创建 WebView2 处） | `CoreWebView2Environment.create_with_options_async(browserExecutableFolder, userDataFolder, env_options)` | **构造了**（`env_options`） | **有**——`env_options` 这个对象就是设置 `AreBrowserExtensionsEnabled` 的天然位置 |
 
-`winui3.py:360-361` 真实源码：
+`winui3.py` 的真实源码（按符号定位）：
 
 ```python
 env_options = CoreWebView2EnvironmentOptions()
@@ -113,7 +113,7 @@ env_op = CoreWebView2Environment.create_with_options_async(
 )
 ```
 
-`CoreWebView2EnvironmentOptions` 从 `Microsoft.Web.WebView2.Core` 导入（`winui3.py:71`），而该程序集就是 §一~§四研读的 `Core.dll`——**所以 winui3 后端天然具备打开扩展开关的条件**：在 `create_with_options_async` 之前对 `env_options` 设 `AreBrowserExtensionsEnabled = True` 即可。
+`CoreWebView2EnvironmentOptions` 从 `Microsoft.Web.WebView2.Core` 导入（`winui3.py` 的 import 段），而该程序集就是 §一~§四研读的 `Core.dll`——**所以 winui3 后端天然具备打开扩展开关的条件**：在 `create_with_options_async` 之前对 `env_options` 设 `AreBrowserExtensionsEnabled = True` 即可。
 
 ### pythonnet 属性写入陷阱（本机实测，最容易踩）
 
@@ -129,11 +129,11 @@ o.set_AreBrowserExtensionsEnabled(True)    # get() 读回 True ✓
 o.are_browser_extensions_enabled = True    # o.AreBrowserExtensionsEnabled 仍 False ✗
 ```
 
-**关键**：`winui3.py:361` 用的 `additional_browser_arguments`（snake_case）能生效，是那个属性的个案映射；**不能类推**到 `AreBrowserExtensionsEnabled`——用 snake_case 写它，自以为开了开关，实际 .NET 属性还是默认 False，`AddBrowserExtensionAsync` 静默无效。必须用 CamelCase `AreBrowserExtensionsEnabled` 或 `set_AreBrowserExtensionsEnabled`。
+**关键**：`winui3.py` 的 `env_options.additional_browser_arguments`（snake_case）能生效，是那个属性的个案映射；**不能类推**到 `AreBrowserExtensionsEnabled`——用 snake_case 写它，自以为开了开关，实际 .NET 属性还是默认 False，`AddBrowserExtensionAsync` 静默无效。必须用 CamelCase `AreBrowserExtensionsEnabled` 或 `set_AreBrowserExtensionsEnabled`。
 
 ### 可落地的拓展路径
 
-- **走 winui3 后端**（`webview.start(gui='winui3')`，Windows 可用）：在 `winui3.py:360` 的 `env_options` 上按上面的正确写法设 `AreBrowserExtensionsEnabled=True`，再在 `CoreWebView2InitializationCompleted` 之后 `webview.Profile.AddBrowserExtensionAsync(folder)`——这是在本技能栈内打通原生扩展的可行路径（需改 pywebview 源码或 monkey-patch 其平台模块）。
+- **走 winui3 后端**（`webview.start(gui='winui3')`，Windows 可用）：在 `winui3.py` 的 `env_options` 上按上面的正确写法设 `AreBrowserExtensionsEnabled=True`，再在 `CoreWebView2InitializationCompleted` 之后 `webview.Profile.AddBrowserExtensionAsync(folder)`——这是在本技能栈内打通原生扩展的可行路径（需改 pywebview 源码或 monkey-patch 其平台模块）。
 - **走 edgechromium 后端**：无 options 入口，需用 `CoreWebView2CreationProperties` 之外的方式重建环境，或改走 winui3。
 - **不改源码的替代**：按 [median-browser 对照解读](../examples/解读/09-median-browser.md) 的油猴脚本路线，用 `evaluate_js` / `AddScriptToExecuteOnDocumentCreated` 等价手段注入自定义 JS，实现"改页面/拦请求/注入脚本"等扩展常见诉求——本机已实测可行，不需碰环境开关。
 
@@ -147,7 +147,7 @@ o.are_browser_extensions_enabled = True    # o.AreBrowserExtensionsEnabled 仍 F
 
 ## 七、官方与源码依据索引
 
-- API 清单与线上链接：[WebView2 官方文档 Browser extensions 节](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/overview-features-apis.md)（第 1961 行起）；[00 官方文档导航](00-official-docs-map.md)
+- API 清单与线上链接：[WebView2 官方文档 Browser extensions 节](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/overview-features-apis.md)（Browser extensions 小节）；[00 官方文档导航](00-official-docs-map.md)
 - 演进：本地 `release-notes/sdk/1-0-1988-prerelease.md`、`1-0-2194-prerelease.md`、`1-0-2526-prerelease.md`、`release-notes/runtime/134.md`、`135.md`
 - 签名与默认值：`pywebview/webview/lib/Microsoft.Web.WebView2.Core.dll`（版本 1.0.4370.26），CLR 反射读取
-- pywebview 环境创建两条路径：`pywebview/webview/platforms/edgechromium.py:59-83`（CreationProperties，无 options）、`pywebview/webview/platforms/winui3.py:360-376`（create_with_options_async，有 options 接入点）；pythonnet 属性写法陷阱见 §五实测
+- pywebview 环境创建两条路径：`pywebview/webview/platforms/edgechromium.py` 的 `WinFormsEdgeChrome.__init__`（CreationProperties，无 options）、`pywebview/webview/platforms/winui3.py` 的 `create_with_options_async` 调用处（有 options 接入点）；pythonnet 属性写法陷阱见 §五实测

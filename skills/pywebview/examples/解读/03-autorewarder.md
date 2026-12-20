@@ -108,12 +108,12 @@ def on_exit(icon, item):
 
 ## 源码级机制链：GUI/headless 双入口与关窗到托盘
 
-沿 `AutoRewarder.py` 的真实行号串起"入口分流 → 窗口创建 → 关窗拦截"：
+沿 `AutoRewarder.py` 的真实符号串起"入口分流 → 窗口创建 → 关窗拦截"：
 
-1. **入口分流**（`AutoRewarder.py:25-43`）：`argparse` 解析 `--headless`（第 25 行定义）；若置位，第 32-38 行 `from AutoRewarder_CLI import main as headless_main` 后调用——**关键在 `import webview` 被推迟到第 43 行**，headless 路径根本不加载 GUI 库，启动成本为零。
+1. **入口分流**（`AutoRewarder.py`）：`argparse` 解析 `--headless`（定义）；若置位， `from AutoRewarder_CLI import main as headless_main` 后调用——**关键在 `import webview` 被推迟到**，headless 路径根本不加载 GUI 库，启动成本为零。
 
 ```python
-# AutoRewarder.py:32-43（真实摘录）
+# AutoRewarder.py（真实摘录）
 if args.headless:
     if "--headless" in sys.argv:
         sys.argv.remove("--headless")
@@ -124,11 +124,11 @@ if args.headless:
 import webview
 ```
 
-2. **窗口创建**（`AutoRewarder.py:49`）：GUI 路径才 `webview.create_window(...)`；第 60-64 行的注释说明二级窗口（History/Statistics）是独立 pywebview 窗口。
+2. **窗口创建**（`AutoRewarder.py`）：GUI 路径才 `webview.create_window(...)`；的注释说明二级窗口（History/Statistics）是独立 pywebview 窗口。
 
-3. **关窗拦截**（`AutoRewarder.py:67-76, 88, 98-99`）：`allow_exit = {"value": False}`（第 88 行）是跨回调共享的可变容器；`on_closing()`（第 98 行）检查它——为 False 时不放行关闭、转为隐藏到托盘；托盘 `on_exit`（第 114 行）置 `allow_exit["value"] = True` 后真正退出。
+3. **关窗拦截**（`AutoRewarder.py`）：`allow_exit = {"value": False}`是跨回调共享的可变容器；`on_closing()`检查它——为 False 时不放行关闭、转为隐藏到托盘；托盘 `on_exit`置 `allow_exit["value"] = True` 后真正退出。
 
-4. **销毁钩子**（`AutoRewarder.py:66-76`）：`_destroy_secondary_windows` 绑在"真实关闭"事件上（注释明确托盘 hide 路径会 return 而不触发），遍历 `webview.windows` 回收二级窗——注意注释承认销毁过程中 `evaluate_js` 不可靠，故不调用。
+4. **销毁钩子**（`AutoRewarder.py`）：`_destroy_secondary_windows` 绑在"真实关闭"事件上（注释明确托盘 hide 路径会 return 而不触发），遍历 `webview.windows` 回收二级窗——注意注释承认销毁过程中 `evaluate_js` 不可靠，故不调用。
 
 **链条结论**：`argparse 分流 → 懒加载 webview → create_window → closing 拦截（dict 状态跨回调）→ 托盘 exit 放行 → 批量销毁子窗`。用 dict 而非 bool 是因为闭包内需要可变引用——这是"状态穿透闭包"的经典手法，详见"设计思想与原则"。
 

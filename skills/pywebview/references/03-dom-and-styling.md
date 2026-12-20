@@ -44,7 +44,7 @@ p.remove()                      # 删除自身
 
 ## `webview.settings` 全 11 字段（6.2.1 默认值实测）
 
-须在 `webview.start()` 之前设置。字段含义以[上游 api 文档](https://pywebview.flowrl.com/api/)为准；下表为本机 6.2.1 逐字段读出的默认值，不一致即说明版本或运行环境已漂移：
+须在 `webview.start()` 之前设置。字段含义以[上游 api 文档](https://pywebview.flowrl.com/api/) 为准；下表为本机 6.2.1 逐字段读出的默认值，不一致即说明版本或运行环境已漂移：
 
 | 字段 | 默认值 | 说明 |
 |------|--------|------|
@@ -60,7 +60,7 @@ p.remove()                      # 删除自身
 | `SHOW_DEFAULT_MENUS` | `True` | 显示默认右键菜单 |
 | `WEBVIEW2_RUNTIME_PATH` | `None` | 指定 WebView2 固定版本运行时路径（离线/受控环境部署） |
 
-**`REMOTE_DEBUGGING_PORT` 的写法约束**（源码实证，易踩）：`webview.settings` 是 `ImmutableDict`（`webview/util.py:266`）——**不能新增键、不能删键，只能改已存在的键**，写新键抛 `KeyError`；该键默认 `None`（`webview/__init__.py:115`），赋值必须在 `webview.start()` 之前才生效。它与 `debug` 是**两套独立开关**：`debug` 控 F12 DevTools 界面，`REMOTE_DEBUGGING_PORT` 控底层渲染器的 CDP 端口（实现在 `webview2core.py:76-77` 的 `_build_browser_args`，向 `AdditionalBrowserArguments` 追加 `--remote-debugging-port=<port>`；Qt 后端在 `qt.py:1052-1055` 同款注入），两者可组合。`debug=True`/F12 只开给人看的界面，**不等于对外暴露 CDP 端口**——外部工具接管须显式设此键。CDP 三种用法与官方分类见 [WebView2 官方 CDP 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)，案例落地见 [pywebview-mcp 解读](../examples/解读/08-pywebview-mcp.md)。
+**`REMOTE_DEBUGGING_PORT` 的写法约束**（源码实证，易踩）：`webview.settings` 是 `ImmutableDict`（`webview/util.py` 的 `ImmutableDict` 类）——**不能新增键、不能删键，只能改已存在的键**，写新键抛 `KeyError`；该键默认 `None`（`webview/__init__.py` 的 `settings` 字典），赋值必须在 `webview.start()` 之前才生效。它与 `debug` 是**两套独立开关**：`debug` 控 F12 DevTools 界面，`REMOTE_DEBUGGING_PORT` 控底层渲染器的 CDP 端口（实现在 `webview/platforms/webview2core.py` 的 `_build_browser_args`，向 `AdditionalBrowserArguments` 追加 `--remote-debugging-port=<port>`；Qt 后端在 `webview/platforms/qt.py` 的 `setup_app` 同款注入），两者可组合。`debug=True`/F12 只开给人看的界面，**不等于对外暴露 CDP 端口**——外部工具接管须显式设此键。CDP 三种用法与官方分类见 [WebView2 官方 CDP 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)，案例落地见 [pywebview-mcp 解读](../examples/解读/08-pywebview-mcp.md)。
 
 ## 外部链接行为的内部实现
 

@@ -93,17 +93,17 @@ def _call_js(self, js_code):
 
 ## 源码级机制链：从"开始处理"到取消的完整路径
 
-沿 `remwmgui.py` 的真实行号串起"JS 调 start_processing → 后台 AI 子进程 → 流式推送 → 取消"：
+沿 `remwmgui.py` 的真实符号串起"JS 调 start_processing → 后台 AI 子进程 → 流式推送 → 取消"：
 
-1. **三件套状态初始化**（`remwmgui.py:34-42`）：`Api.__init__` 建立 `self._process_lock = threading.Lock()` 与 `self._stop_requested = threading.Event()`——前者保护进程句柄的互斥访问，后者承载跨线程的取消信号。
+1. **三件套状态初始化**（`remwmgui.py`）：`Api.__init__` 建立 `self._process_lock = threading.Lock()` 与 `self._stop_requested = threading.Event()`——前者保护进程句柄的互斥访问，后者承载跨线程的取消信号。
 
-2. **启动前临界区**（`remwmgui.py:327-334`）：`start_processing()` 在 `with self._process_lock:` 内先清 `self._stop_requested.clear()`（清除上次残留取消信号），再 `threading.Thread(target=self._run_process, args=(cmd,), daemon=True).start()`——**锁内只做"清信号 + 起线程"，不做耗时工作**，避免卡住 GUI。
+2. **启动前临界区**（`remwmgui.py`）：`start_processing()` 在 `with self._process_lock:` 内先清 `self._stop_requested.clear()`（清除上次残留取消信号），再 `threading.Thread(target=self._run_process, args=(cmd,), daemon=True).start()`——**锁内只做"清信号 + 起线程"，不做耗时工作**，避免卡住 GUI。
 
-3. **后台轮询取消**（`remwmgui.py:337-369`）：`_run_process` 在子进程存活期间周期性 `with self._process_lock:` 检查 `if self._stop_requested.is_set():` 决定是否 terminate；锁保护的是"读取消标志 + 操作进程句柄"这一组动作的一致性。
+3. **后台轮询取消**（`remwmgui.py`）：`_run_process` 在子进程存活期间周期性 `with self._process_lock:` 检查 `if self._stop_requested.is_set():` 决定是否 terminate；锁保护的是"读取消标志 + 操作进程句柄"这一组动作的一致性。
 
-4. **JS 取消入口**（`remwmgui.py:426-428`）：`stop_processing()` 只做 `self._stop_requested.set()`——不直接碰进程，把终止动作交给后台线程的检查点。这是"发信号而非跨线程强杀"的安全模式。
+4. **JS 取消入口**（`remwmgui.py`）：`stop_processing()` 只做 `self._stop_requested.set()`——不直接碰进程，把终止动作交给后台线程的检查点。这是"发信号而非跨线程强杀"的安全模式。
 
-5. **结果回推**（`remwmgui.py:400, 418-422`）：`_call_js(js_code)` 内 `self.window.evaluate_js(js_code)` 把 `processingComplete({...})` 推给前端；`cancelled` 字段由 `_stop_requested.is_set()` 生成。
+5. **结果回推**（`remwmgui.py`）：`_call_js(js_code)` 内 `self.window.evaluate_js(js_code)` 把 `processingComplete({...})` 推给前端；`cancelled` 字段由 `_stop_requested.is_set()` 生成。
 
 **链条结论**：`JS start → 锁内起线程 → 后台检查 Event → JS stop 置位 → 检查点终止 → evaluate_js 回推`。推送失败被 `_call_js` 静默吞掉（无日志）——这一缺陷见"局限与批判"。
 

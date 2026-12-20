@@ -191,7 +191,7 @@ def _port_free(port: int) -> bool:
 
 def main() -> None:
     try:
-        # 端口回退: 无参启动(双击)先探测默认端口,被占则换下一个空闲端口
+        # 端口回退: 无参启动(双击) 先探测默认端口,被占则换下一个空闲端口
         if not sys.argv[1:] and not _port_free(8000):
             for cand in (8001, 8002, 8003):
                 if _port_free(cand):

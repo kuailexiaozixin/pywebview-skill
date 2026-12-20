@@ -366,9 +366,9 @@ JS: pywebview.call('myMethod', '{"arg": 42}', '{id}', '{token}')
 |---|---|
 | `gui='edgechromium'` 使用 WebView2 | `platforms/edgechromium.py` + `webview2core.py` |
 | `gui='qt'` 使用 Qt 后端 | `platforms/qt.py` |
-| `frameless=True` 无边框窗口 | `window.py` 存 `Window.frameless` 属性 → 平台 `create_window(window)` 读属性应用（`platforms/cocoa.py:740`；`edgechromium` 同） |
-| `on_top` / `background_color` / `transparent` / `min_size`（widget 窗口四参，littodoo） | 均存 `Window` 属性 → 平台 `create_window` 读属性应用：`platforms/cocoa.py:879`（on_top）/`:843`（background_color）/`:839`（transparent）/`:757`（min_size）；`platforms/edgechromium.py:99`（background_color）/`:102`（transparent）；`on_top` 仅部分平台（Windows/macOS）支持 |
-| `events.shown.wait()` 同步等窗口首次显示（littodoo `on_loaded` 再装原生 helper） | `event.py:Event.wait()`（line 110，委托 `threading.Event.wait`，带可选超时）；`window.py:91 _shown_call = _api_call('shown')` |
+| `frameless=True` 无边框窗口 | `window.py` 存 `Window.frameless` 属性 → 平台 `create_window(window)` 读属性应用（`platforms/cocoa.py` 的 `BrowserView`；`edgechromium` 同） |
+| `on_top` / `background_color` / `transparent` / `min_size`（widget 窗口四参，littodoo） | 均存 `Window` 属性 → 平台 `create_window` 读属性应用（`platforms/cocoa.py` 的 `BrowserView.create_window`、`platforms/edgechromium.py` 的 `WinFormsEdgeChrome.__init__`）；`on_top` 仅部分平台（Windows/macOS）支持 |
+| `events.shown.wait()` 同步等窗口首次显示（littodoo `on_loaded` 再装原生 helper） | `event.py` 的 `Event.wait()`（委托 `threading.Event.wait`，带可选超时）；`window.py` 的 `shown` 事件 API 封装 |
 | `easy_drag` 拖拽区域 | `js/customize.js`（CSS `.pywebview-drag-region`）+ `settings['DRAG_REGION_SELECTOR']` |
 | `evaluate_js` 线程安全（JsSender） | 纯用户代码（StellarHub），库层无此机制 |
 | `http_server=True` 本地 serving | `http.py` 的 `BottleServer` + `__init__.py` 的 `start_global_server` |

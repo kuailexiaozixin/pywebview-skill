@@ -75,7 +75,7 @@ median-browser 对齐安卓版 Median 的完整功能清单（README「功能」
 
 ### median-browser 怎么做（源码级）
 
-`main.rs:7054` 的 `do_find()`：先用自绘圆角输入框 `v13::show_input_prompt("页内查找", ...)` 取关键词，再拼一段 JS 注入当前页——
+`main.rs` 的 `do_find()`：先用自绘圆角输入框 `v13::show_input_prompt("页内查找", ...)` 取关键词，再拼一段 JS 注入当前页——
 
 ```rust
 let js = format!(
@@ -83,10 +83,10 @@ let js = format!(
      window.chrome.webview.postMessage(JSON.stringify({{action:'find_result',q:q,found:!!found}}));}})();",
     serde_json::to_string(&q)...
 );
-execute_in_active(&js);  // main.rs:7054-7062
+execute_in_active(&js);  // main.rs
 ```
 
-核心就一句 `window.find(q)`——**这是 Chromium 内置的原生查找 API**，返回 bool 表示是否命中并高亮。菜单项在 `main.rs:6676`（"页内查找"），结果经 `find_result` action 回传（`main.rs:4551` 的 pending 校验）。
+核心就一句 `window.find(q)`——**这是 Chromium 内置的原生查找 API**，返回 bool 表示是否命中并高亮。菜单项在 `main.rs`（"页内查找"），结果经 `find_result` action 回传（`main.rs` 的 pending 校验）。
 
 ### pywebview 缺口与方案
 
@@ -107,10 +107,10 @@ def find_in_page(window, text: str) -> bool:
 
 ### median-browser 怎么做（源码级）
 
-`logic.rs:11` 的 `search_url` 按引擎拼搜索 URL（bing/google/duckduckgo/baidu）；`logic.rs:29` 的 `normalize_input(raw, engine)` 是核心「地址栏输入 → 真 URL」判定：
+`logic.rs` 的 `search_url` 按引擎拼搜索 URL（bing/google/duckduckgo/baidu）；`logic.rs` 的 `normalize_input(raw, engine)` 是核心「地址栏输入 → 真 URL」判定：
 
 ```rust
-// logic.rs:29-52（节选）
+// logic.rs（节选）
 if s.contains("://") || s.starts_with("about:") || s.starts_with("data:") { return Some(s.into()); }
 let host = host_part.split(':').next().unwrap_or("");
 let looks_host = !s.contains(char::is_whitespace)
@@ -118,7 +118,7 @@ let looks_host = !s.contains(char::is_whitespace)
 if looks_host { Some(format!("{scheme}://{s}")) } else { Some(search_url(engine, s)) }
 ```
 
-调用入口在 `main.rs:2689`（回车导航时 `logic::normalize_input(input, &engine)`）。单元测试 `logic.rs:2083-2085` 固定了行为：`www.baidu.com/s?wd=x` 补 https、`天气 预报` 走搜索、`hello` 走 google 搜索。
+调用入口在 `main.rs`（回车导航时 `logic::normalize_input(input, &engine)`）。单元测试 `logic.rs` 固定了行为：`www.baidu.com/s?wd=x` 补 https、`天气 预报` 走搜索、`hello` 走 google 搜索。
 
 ### pywebview 缺口与方案
 
@@ -145,15 +145,15 @@ def normalize_input(raw: str, engine: str = "bing"):
 
 ### median-browser 怎么做（源码级）
 
-**① 脚本头解析**：`logic.rs:294` 的 `parse_userscript_header(code)` 提取 `@name/@match/@version`；`logic.rs:2022-2025` 强制校验「缺 @name / 缺 @match 就拒绝」。
+**① 脚本头解析**：`logic.rs` 的 `parse_userscript_header(code)` 提取 `@name/@match/@version`；`logic.rs` 强制校验「缺 @name / 缺 @match 就拒绝」。
 
-**② @match 匹配**：`main.rs:1818+` 的 `gm_wrapper_script()` 注入的 JS 里，`matchPat(p,u)` + `glob(p,t)` 实现 `@match` 通配（`*://*.example.com/*`、`*://*/*`、`<all_urls>`），源码见 `main.rs:1820-1830`。
+**② @match 匹配**：`main.rs+` 的 `gm_wrapper_script()` 注入的 JS 里，`matchPat(p,u)` + `glob(p,t)` 实现 `@match` 通配（`*://*.example.com/*`、`*://*/*`、`<all_urls>`），源码见 `main.rs`。
 
-**③ GM API 全套**：同一段注入脚本用 `new Function('GM_getValue',...,sc.code)(...)` 把脚本包在受控作用域执行（`main.rs:1859-1862`），注入 `GM_getValue/setValue/deleteValue/listValues/xmlhttpRequest/registerMenuCommand/addStyle/log` 全套 API，`unsafeWindow` 传 `window`。
+**③ GM API 全套**：同一段注入脚本用 `new Function('GM_getValue',...,sc.code)(...)` 把脚本包在受控作用域执行（`main.rs`），注入 `GM_getValue/setValue/deleteValue/listValues/xmlhttpRequest/registerMenuCommand/addStyle/log` 全套 API，`unsafeWindow` 传 `window`。
 
-**④ 跨源 XHR 走桥**：`GM_xmlhttpRequest` 不直接 `fetch`（会撞 CORS），而是 `post({action:'gm_xhr',...})`（`main.rs:1839`）→ 宿主 `handle_action` 的 `gm_xhr` 分支 → WinHTTP 请求 → `__mbXhrDone(id,...)` 回注（`main.rs:1817`）。**这就是油猴「跨域请求」的本质：把请求交给有特权的宿主层。**
+**④ 跨源 XHR 走桥**：`GM_xmlhttpRequest` 不直接 `fetch`（会撞 CORS），而是 `post({action:'gm_xhr',...})`（`main.rs`）→ 宿主 `handle_action` 的 `gm_xhr` 分支 → WinHTTP 请求 → `__mbXhrDone(id,...)` 回注（`main.rs`）。**这就是油猴「跨域请求」的本质：把请求交给有特权的宿主层。**
 
-**⑤ 注入时机**：`create_tab_ex` 里 `AddScriptToExecuteOnDocumentCreated`（`main.rs:2277-2281`）保证 document-start 注入；`main.rs:2018/3582` 处理 URL 拦截触发。
+**⑤ 注入时机**：`create_tab_ex` 里 `AddScriptToExecuteOnDocumentCreated`（`main.rs`）保证 document-start 注入；`main.rs/3582` 处理 URL 拦截触发。
 
 ### pywebview 缺口与方案
 
@@ -173,11 +173,11 @@ pywebview 无脚本系统。但三块拼图它都有：`evaluate_js` 注入 JS�
 
 ### median-browser 怎么做（源码级）
 
-**① 引擎与回退**：`logic.rs:1240` 的 `translate_engine_order(pref)` 默认 `bing→edge→google`（用户首选置顶），注释 `logic.rs:1237-1238` 写明 2026-12-19 国内实测 Bing/Edge 直连可用、Google 需代理；`logic.rs:1249` 的 `translate_target_code` 处理 Google 用 `zh-CN`、Bing/Edge 用 `zh-Hans`。
+**① 引擎与回退**：`logic.rs` 的 `translate_engine_order(pref)` 默认 `bing→edge→google`（用户首选置顶），注释 `logic.rs` 写明 2026-12-19 国内实测 Bing/Edge 直连可用、Google 需代理；`logic.rs` 的 `translate_target_code` 处理 Google 用 `zh-CN`、Bing/Edge 用 `zh-Hans`。
 
-**② 引擎参数与解析**：`logic.rs:1273` 的 `parse_bing_params` 从翻译页 HTML 抓 `IG/IID/key/token`（缺一 POST 就 205）；`logic.rs:1293` 的 `parse_bing_translation` / `logic.rs:1304` 的 `parse_edge_translations` 解析响应 JSON。
+**② 引擎参数与解析**：`logic.rs` 的 `parse_bing_params` 从翻译页 HTML 抓 `IG/IID/key/token`（缺一 POST 就 205）；`logic.rs` 的 `parse_bing_translation` / `logic.rs` 的 `parse_edge_translations` 解析响应 JSON。
 
-**③ 逐段标记 + 注入替换**：`main.rs:6644` 附近的 JS 遍历段落，给每段打 `data-mb-tid`（索引）和 `data-mb-orig`（原始 innerHTML），收集成 `items` 后 `postMessage({action:'translate_segments',...})`；宿主 `main.rs:5338` 收下 → `main.rs:5357` `spawn_net` 翻译 → `main.rs:4237` 的 `translate_page` 分支回注：`document.querySelector('[data-mb-tid="'+id+'"]').textContent=res[i]`。
+**③ 逐段标记 + 注入替换**：`main.rs` 附近的 JS 遍历段落，给每段打 `data-mb-tid`（索引）和 `data-mb-orig`（原始 innerHTML），收集成 `items` 后 `postMessage({action:'translate_segments',...})`；宿主 `main.rs` 收下 → `main.rs` `spawn_net` 翻译 → `main.rs` 的 `translate_page` 分支回注：`document.querySelector('[data-mb-tid="'+id+'"]').textContent=res[i]`。
 
 **④ 原文恢复**：同段 JS 生成一个「恢复原文」按钮，`onclick` 里 `document.querySelectorAll('[data-mb-orig]').forEach(el=>el.innerHTML=el.dataset.mbOrig)`——**用 data 属性存原文，一键还原**。
 
@@ -199,8 +199,8 @@ pywebview 无翻译能力。但 median-browser 的方案**几乎全是 Python HT
 
 ### median-browser 怎么做（源码级）
 
-- **多标签**：`main.rs:2248` 的 `create_tab_ex` 对每个标签 `env.CreateCoreWebView2Controller(hwnd, ...)` —— **一个 HWND 上叠多个 WebView2 controller**，每个 tab 一个 `Tab{id,controller,webview,...}`（`main.rs:2291`），`SetIsVisible(activate)` 切换显隐（`main.rs:2281`）；`close_tab`（`main.rs:2474`）、`active_webview`（`main.rs:1702`）管理激活态。
-- **分屏**：`main.rs:1342` 的 `split_geometry(w)` 算左右两页几何——`split_ratio` 默认 0.5、`split_ratio_clamp` 限幅，返回 `(sidebar, divider_x, left_w, right_x, right_w)`；`main.rs:1468-1536` 用 `MoveWindow` 把两个 controller 的窗口分别摆到左右；分隔条 7px。
+- **多标签**：`main.rs` 的 `create_tab_ex` 对每个标签 `env.CreateCoreWebView2Controller(hwnd, ...)` —— **一个 HWND 上叠多个 WebView2 controller**，每个 tab 一个 `Tab{id,controller,webview,...}`（`main.rs`），`SetIsVisible(activate)` 切换显隐（`main.rs`）；`close_tab`（`main.rs`）、`active_webview`（`main.rs`）管理激活态。
+- **分屏**：`main.rs` 的 `split_geometry(w)` 算左右两页几何——`split_ratio` 默认 0.5、`split_ratio_clamp` 限幅，返回 `(sidebar, divider_x, left_w, right_x, right_w)`；`main.rs` 用 `MoveWindow` 把两个 controller 的窗口分别摆到左右；分隔条 7px。
 
 ### pywebview 缺口与方案（有差异，如实说明）
 
@@ -231,55 +231,55 @@ tabs[0].evaluate_js("window.onMessage('...')")
 
 ### 8.1 广告过滤（A 类，实测通过）
 
-**median 怎么做**：`logic.rs:68-120` 的 `AdRules`  parses ABP `||域名^`、hosts、`##` 元素隐藏三类规则；`blocks(url)`（`logic.rs:87`）对 host 逐层剥父域匹配 `domains`，再对 URL 小写做子串匹配；`hide_selectors_for(url)`（`logic.rs:106`）按域名挑元素隐藏选择器、截 400 条上限；订阅源是 EasyList China（`data.rs:290`）。拦截发生在 WebView2 子资源请求事件，元素隐藏靠注入 CSS。
+**median 怎么做**：`logic.rs` 的 `AdRules`  parses ABP `||域名^`、hosts、`##` 元素隐藏三类规则；`blocks(url)`（`logic.rs`）对 host 逐层剥父域匹配 `domains`，再对 URL 小写做子串匹配；`hide_selectors_for(url)`（`logic.rs`）按域名挑元素隐藏选择器、截 400 条上限；订阅源是 EasyList China（`data.rs`）。拦截发生在 WebView2 子资源请求事件，元素隐藏靠注入 CSS。
 
 **pywebview 借鉴**：规则解析是纯 Python（把 `HashSet` 换 `set`、父域剥层照搬），实测 3 项通过（父域 `sub.ads.example.com` 命中、精确域命中、正常页不误拦）；元素隐藏用 `evaluate_js` 注入 `style.display='none'`，真实窗口实测 2 个广告元素全部隐藏通过。子资源拦截在 pywebview 侧比 WebView2 事件弱——可用 CDP `Network.setBlockedURLs`（技能 pywebview-mcp 已有 CDP 通道）或退而求其次只做元素隐藏。**纪律**：拦截判定放 Python、展示层隐藏放 JS，规则文本（易变）不写死进技能。**官方边界**：微软把 `WebResourceRequested` 定位为 low-level 最后手段，能用简单 API（Basic Authentication / 常规导航 / Cookie / UA）就别用它；广告拦截正是它适用的「需要改响应」场景，官方对拦截/覆盖/自定义请求的完整做法与注意（虚拟主机名不支持该事件）见 [WebView2 官方网络请求文档](../../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/webresourcerequested.md)。
 
 ### 8.2 下载中心（B 类，逻辑可移植）
 
-**median 怎么做**：`main.rs:2176` 注册 `DownloadStartingEventHandler`，`on_download_starting`（`main.rs:3568`）接管下载、`unique_path`（`main.rs:3624`）防重名；多线程下载 + `.part` 断点续传（`main.rs:4440`）；下载目录 `download_dir()`（`main.rs:3164`，默认 `D:\Downloads`、无 D 盘回退系统目录）。
+**median 怎么做**：`main.rs` 注册 `DownloadStartingEventHandler`，`on_download_starting`（`main.rs`）接管下载、`unique_path`（`main.rs`）防重名；多线程下载 + `.part` 断点续传（`main.rs`）；下载目录 `download_dir()`（`main.rs`，默认 `D:\Downloads`、无 D 盘回退系统目录）。
 
 **pywebview 借鉴**：pywebview 有 `ALLOW_DOWNLOADS` 开关但无下载中心 UI。可行路径：下载目录/防重名/断点续传的状态机是纯 Python 逻辑可移植；接管下载若需进度 UI，用 CDP `Browser.setDownloadBehavior` + `Page.downloadWillBegin` 事件（技能 CDP 通道），或 Python 侧 `httpx` 流式下载自行管理进度（绕开 WebView 默认下载）。**差异**：pywebview 无 `DownloadStarting` 那种原生事件句柄，得靠 CDP 或自管下载。
 
 ### 8.3 密码库 DPAPI（B 类，实测通过）
 
-**median 怎么做**：`net.rs:21-60` 动态加载 `crypt32.dll` 的 `CryptProtectData`/`CryptUnprotectData`，加 16 字节固定 entropy `MedianBrowser-v1`；密码库整体 `vault_enc`（`data.rs:251`）DPAPI 加密 base64 存盘，绑定当前 Windows 账户；备份用 ChaCha20 + SHA256 MAC（`logic.rs:520-545`）另加口令。
+**median 怎么做**：`net.rs` 动态加载 `crypt32.dll` 的 `CryptProtectData`/`CryptUnprotectData`，加 16 字节固定 entropy `MedianBrowser-v1`；密码库整体 `vault_enc`（`data.rs`）DPAPI 加密 base64 存盘，绑定当前 Windows 账户；备份用 ChaCha20 + SHA256 MAC（`logic.rs`）另加口令。
 
 **pywebview 借鉴**：Windows 上 Python `ctypes.WinDLL('crypt32')` 可调同一 API——**实测加解密往返通过**（230 字节密文、解出原文一致）。这是纯平台 API、与 pywebview 无关，Web 视图应用要存敏感数据可直接用。ChaCha20 备份用 `cryptography` 库（`serpent`/AES-GCM 等价）实现。**纪律**：DPAPI 绑定本机账户，换机器解不开，须提示用户用加密备份迁移；不把明文密码写入任何本地文件。
 
 ### 8.4 无痕窗口（A 类，pywebview 已内置）
 
-**median 怎么做**：`data.rs:397` 无痕 profile 独立临时目录、关窗即删；`logic.rs:1614` 的 `incognito_palette` 深色主题跟随。
+**median 怎么做**：`data.rs` 无痕 profile 独立临时目录、关窗即删；`logic.rs` 的 `incognito_palette` 深色主题跟随。
 
 **pywebview 借鉴**：pywebview 的 `webview.start(private_mode=True)` 就是同一机制（内部 `tempfile` 目录 + `IsInPrivateModeEnabled`）——**技能已覆盖，直接用，无需借鉴**。注意技能 probe 曾因 6.x 的 private_mode 在 cwd 误建 `%SystemDrive%` 空壳，现已用显式 `storage_path` + `finally` 兜底根治（实测 probe 跑后零残留）。
 
 ### 8.5 阅读模式（A 类，实测通过）
 
-**median 怎么做**：`main.rs:5282` 判定正文是否足够，`pages.rs:991` 用抽出的正文重建洁净 HTML（`TabKind::Reading`，`main.rs:7417`）。
+**median 怎么做**：`main.rs` 判定正文是否足够，`pages.rs` 用抽出的正文重建洁净 HTML（`TabKind::Reading`，`main.rs`）。
 
 **pywebview 借鉴**：`evaluate_js` 抽 `article p` 的 `innerText`（真实窗口实测：两段正文正确抽出），Python 侧拼洁净 HTML 载入新窗口；Python 侧正则粗提正文也实测通过。**纪律**：正文抽取是启发式的，复杂页面要退回原页，别宣称 100% 准确。
 
 ### 8.6 离线保存（A 类）
 
-**median 怎么做**：`main.rs:5317` 把当前页存下载目录（跟随 `download_dir`），下载中心列「离线页面」。
+**median 怎么做**：`main.rs` 把当前页存下载目录（跟随 `download_dir`），下载中心列「离线页面」。
 
 **pywebview 借鉴**：`evaluate_js` 取 `document.documentElement.outerHTML` → Python 写本地 HTML 文件（可用 `zipfile` 打包资源）。纯落盘逻辑，无库缺口。
 
 ### 8.7 后台标签挂起 + 内存优化（B 类，判定逻辑实测通过）
 
-**median 怎么做**：`logic.rs:711` 的 `should_suspend` 八条件判定（启用/网页/非可见/非播放/非下载/未挂起/闲置超时），`logic.rs:732` 限幅到 1/5/15/30 分钟；`main.rs:2774` 对后台标签调 `TrySuspend`（`ICoreWebView2_3`），切回 `Resume`；`net.rs:379` 的 `process_tree_memory_bytes` 显示占用；`--renderer-process-limit=4`（`main.rs:1776`）限渲染进程。
+**median 怎么做**：`logic.rs` 的 `should_suspend` 八条件判定（启用/网页/非可见/非播放/非下载/未挂起/闲置超时），`logic.rs` 限幅到 1/5/15/30 分钟；`main.rs` 对后台标签调 `TrySuspend`（`ICoreWebView2_3`），切回 `Resume`；`net.rs` 的 `process_tree_memory_bytes` 显示占用；`--renderer-process-limit=4`（`main.rs`）限渲染进程。
 
 **pywebview 借鉴**：八条件判定是纯 Python 逻辑，实测通过（闲置 300s/5min 挂起、可见页不挂起）。真正的 `TrySuspend` 在 pywebview 无公开 API，可行近似是 CDP `Page.setWebLifecycleState('frozen')`（冻结后台页面省内存），或多 `Window` 时隐藏并降频。**差异**：pywebview 只能经 CDP 近似冻结，做不到原生 `TrySuspend` 的细粒度。
 
 ### 8.8 OneTab（A 类，实测通过）
 
-**median 怎么做**：`logic.rs:846` 的 `onetab_collect` 只收 http/https 网页标签、标题空则回退 URL；`onetab_remove_one`（`logic.rs:866`）分组删除；`onetab_group_label`（`logic.rs:908`）按本地时区出「今天 14:32」分组标题。
+**median 怎么做**：`logic.rs` 的 `onetab_collect` 只收 http/https 网页标签、标题空则回退 URL；`onetab_remove_one`（`logic.rs`）分组删除；`onetab_group_label`（`logic.rs`）按本地时区出「今天 14:32」分组标题。
 
 **pywebview 借鉴**：全是纯逻辑，收集/分组/删除实测通过（3 标签只收 2 个网页、去掉 about:home）。多 `Window` 场景下遍历 `webview.windows` + `get_current_url()` 收集即可，关窗释放资源。**纪律**：时区偏移用 Python `datetime` 本地时区，不写死。
 
 ### 8.9 WebDAV 云同步 + 备份（A 类，实测通过）
 
-**median 怎么做**：`logic.rs:559` 的 `webdav_url` 分段 URL 编码拼路径、`basic_auth_header`（`logic.rs:573`）Basic 认证；`auto_sync` + 数据变更后约 30 秒防抖、最短 1 分钟（`data.rs:221`）；上传前先下载合并防覆盖；`parse_cloud_backup_name`（`logic.rs:577`）解析备份版本名；备份 ZIP 含书签/历史/脚本/设置、密码库加密导出、WebDAV 密码不导出。
+**median 怎么做**：`logic.rs` 的 `webdav_url` 分段 URL 编码拼路径、`basic_auth_header`（`logic.rs`）Basic 认证；`auto_sync` + 数据变更后约 30 秒防抖、最短 1 分钟（`data.rs`）；上传前先下载合并防覆盖；`parse_cloud_backup_name`（`logic.rs`）解析备份版本名；备份 ZIP 含书签/历史/脚本/设置、密码库加密导出、WebDAV 密码不导出。
 
 **pywebview 借鉴**：URL 拼接 + Basic Auth + 防抖合并 + 备份版本解析全是纯 Python，实测通过（中文目录分段编码、Basic 头正确）。HTTP 用 `httpx`/`urllib`，ZIP 用 `zipfile`。**纪律**：先下载合并后上传（防覆盖）、账号密码不进备份、易变的服务器地址不写死。
 
@@ -323,7 +323,7 @@ tabs[0].evaluate_js("window.onMessage('...')")
 
 这是本篇最特别的一节——**median-browser 的自动更新机制，被本技能「反向借鉴」用于同步它自己的 EXE**，形成一个自洽闭环。
 
-**median 怎么做**（`logic.rs:741-830`）：更新源是 `version.txt`（`version/url/sha256/size` 四行）；`update_lines(url)`（`logic.rs:745`）生成三条加速线路（gh-proxy.com / ghfast.top / ghproxy.net）+ 直连共 4 条轮换；`parse_update_file`（`logic.rs:762`）解析清单、`version_newer`（`logic.rs:809`）按点分数字比版本、`check_update_payload`（`logic.rs:823`）校验 size + SHA256；校验通过后替换 exe、重启，数据目录不动。
+**median 怎么做**（`logic.rs`）：更新源是 `version.txt`（`version/url/sha256/size` 四行）；`update_lines(url)`（`logic.rs`）生成三条加速线路（gh-proxy.com / ghfast.top / ghproxy.net）+ 直连共 4 条轮换；`parse_update_file`（`logic.rs`）解析清单、`version_newer`（`logic.rs`）按点分数字比版本、`check_update_payload`（`logic.rs`）校验 size + SHA256；校验通过后替换 exe、重启，数据目录不动。
 
 **技能自身如何借鉴**（`scripts/sync_upstream.py` 的 `sync_release_exe`）：本轮给 median-browser 同步机制加了发布 EXE 自动同步——**流程几乎与 median 的更新器同构**：
 
@@ -360,7 +360,7 @@ tabs[0].evaluate_js("window.onMessage('...')")
 
 ## 附录：median-browser 完整源码符号地图（囊括全部代码）
 
-> 按文件列出 `src/` 6 个 `.rs` 的**全部**函数（`:行号` 名称），按职责簇分组，确保「所有代码」逐符号可定位。本篇正文已对「pywebview 不具备/有局限」的能力做了源码级展开；本附录补齐其余内部函数（UI 绘制、数据序列化、事件分发等）——它们不是借鉴重点，但逐符号列全，做到「所有代码」无遗漏。
+> 按文件列出 `src/` 6 个 `.rs` 的**全部**函数（符号名），按职责簇分组，确保「所有代码」逐符号可定位。本篇正文已对「pywebview 不具备/有局限」的能力做了源码级展开；本附录补齐其余内部函数（UI 绘制、数据序列化、事件分发等）——它们不是借鉴重点，但逐符号列全，做到「所有代码」无遗漏。
 
 ### data.rs（16 函数）— 数据模型与持久化
 

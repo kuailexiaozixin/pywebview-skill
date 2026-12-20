@@ -24,9 +24,9 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 ### 完整能力清单（server.py 的全部 MCP 工具，22 个）
 
-上文机制链只点到几个代表工具，这里按职责列全 `server.py` 用 `@mcp.tool()` 暴露的**全部工具**（行号为 `server.py` 位置），并标注通道（A=evaluate_js 全平台 / B=CDP 截图仅 Win/Qt / C=进程控制）：
+上文机制链只点到几个代表工具，这里按职责列全 `server.py` 用 `@mcp.tool()` 暴露的**全部工具**，并标注通道（A=evaluate_js 全平台 / B=CDP 截图仅 Win/Qt / C=进程控制）：
 
-| 类别 | 工具（行号） | 作用 | 通道 |
+| 类别 | 工具 | 作用 | 通道 |
 | --- | --- | --- | --- |
 | 截图 | `screenshot(element_id)`（`:250`） | 整页或指定元素截图，元素 id 经 bridge 取 bounds 做 clip | B |
 | DOM 读取 | `get_dom_tree()`（`:265`）、`get_element_info(id)`（`:275`）、`get_app_state()`（`:281`） | 读 DOM 树 / 单元素详情 / 应用状态 | A |
@@ -113,15 +113,15 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 ## 源码级机制链：外部进程如何零改源码驱动运行中窗口
 
-沿 `server.py` + `bridge.py` 的真实行号串起"MCP 工具调用 → HTTP 到应用内 bridge → evaluate_js 操作 DOM"：
+沿 `server.py` + `bridge.py` 的真实符号串起"MCP 工具调用 → HTTP 到应用内 bridge → evaluate_js 操作 DOM"：
 
-1. **应用内 bridge 注入**（`bridge.py:24, 61-84`）：`_window` 全局保存注册窗口（第 24 行）；`_eval_js(script, timeout=5.0)`（第 61 行）是核心——`_window.evaluate_js(script)`（第 67 行）真正执行 JS，并带超时保护（第 84 行"main thread may be blocked"诊断）。应用只需 `install_bridge(window)` 即在 `webview.start` 前挂上这个 HTTP 服务。
+1. **应用内 bridge 注入**（`bridge.py`）：`_window` 全局保存注册窗口；`_eval_js(script, timeout=5.0)`是核心——`_window.evaluate_js(script)`真正执行 JS，并带超时保护（"main thread may be blocked"诊断）。应用只需 `install_bridge(window)` 即在 `webview.start` 前挂上这个 HTTP 服务。
 
-2. **就绪判定**（`bridge.py:34-36`）：`_ready_from(dom_ready, has_content, pywebview_ready, idle_ms, quiet_ms)` 是纯函数——DOM complete + 有内容 + pywebview API 就绪 + UI 静止，四个条件全满足才算可驱动。纯函数设计让它可脱离 pywebview 单测。
+2. **就绪判定**（`bridge.py`）：`_ready_from(dom_ready, has_content, pywebview_ready, idle_ms, quiet_ms)` 是纯函数——DOM complete + 有内容 + pywebview API 就绪 + UI 静止，四个条件全满足才算可驱动。纯函数设计让它可脱离 pywebview 单测。
 
-3. **MCP 工具层**（`server.py:249-378`）：`screenshot()`（第 250 行）、`get_dom_tree()`（第 265 行）、`click()`（第 324 行）、`type_text()`（第 358 行）等 `@mcp.tool()` 装饰器暴露给 AI agent；每个工具转调应用内 bridge 的 HTTP 端点（`_get`/`_post`，第 165/177 行）。
+3. **MCP 工具层**（`server.py`）：`screenshot()`、`get_dom_tree()`、`click()`、`type_text()`等 `@mcp.tool()` 装饰器暴露给 AI agent；每个工具转调应用内 bridge 的 HTTP 端点（`_get`/`_post`，第 165/177 行）。
 
-4. **截图走 CDP**（`server.py:24-25, 250-257`）：`capture_screenshot` 来自 `cdp.py`，经 `ensure_webview2_cdp_flags`（第 25 行）启用 CDP——绕开合成层截图的空洞问题（呼应 [04 原生交互](../../references/04-native-interaction.md) 的截图坑）。
+4. **截图走 CDP**（`server.py`）：`capture_screenshot` 来自 `cdp.py`，经 `ensure_webview2_cdp_flags`启用 CDP——绕开合成层截图的空洞问题（呼应 [04 原生交互](../../references/04-native-interaction.md) 的截图坑）。
 
 **链条结论**：`AI agent → MCP tool → HTTP 请求 → 应用内 bridge._eval_js → window.evaluate_js → DOM 操作/截图`。零改源码的关键：bridge 是可选注入的旁路，应用本身不知情——这是"外部客户端集成"路线的范本。
 
@@ -155,13 +155,13 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 ### 续-1 就绪判定与健康探针（实测通过）
 
-**源码机制**：`_ready_from(dom_ready, has_content, pywebview_ready, idle_ms, quiet_ms)`（`bridge.py:34-36`）是纯函数——`return dom_ready and has_content and pywebview_ready and idle_ms >= quiet_ms`，四条件全满足才 ready。纯函数设计让它可脱离 pywebview 单测。`/ready` 端点（`:283`）把注入页 `READY_STATE` 采集的四个原始信号喂给它；`/health`（`:207-211`）则**刻意不碰 evaluate_js**，只回 `{ok, bridge, has_window}`。
+**源码机制**：`_ready_from(dom_ready, has_content, pywebview_ready, idle_ms, quiet_ms)`（`bridge.py`）是纯函数——`return dom_ready and has_content and pywebview_ready and idle_ms >= quiet_ms`，四条件全满足才 ready。纯函数设计让它可脱离 pywebview 单测。`/ready` 端点（`:283`）把注入页 `READY_STATE` 采集的四个原始信号喂给它；`/health`（`:207-211`）则**刻意不碰 evaluate_js**，只回 `{ok, bridge, has_window}`。
 
 **借鉴方案（实测通过）**：从源码直接 import `_ready_from` 跑断言——`True/True/True/idle=800/quiet=500 → True`、pywebview 未就绪 → False、idle 不够安静 → False，全 PASS；`_health()` 返回结构 PASS。**纪律**：给桌面 app 做自动化驱动时，就绪判定要多维（DOM 完成 + 有内容 + API 就绪 + UI 静止），别只等 `load` 事件；健康探针必须独立于会阻塞的 API，否则 UI 线程卡在原生对话框时探活也会挂。
 
 ### 续-2 DOM 脚本模板的参数注入（实测通过）
 
-**源码机制**：`dom_scripts.py` 的 16 个模板都是「公共前缀（INIT_SCRIPT + MCP_ID_FN + ELEMENT_SUMMARY_FN）+ 具体逻辑」的字符串，参数位用 `%s`，调用方 `% json.dumps(...)` 填参（`bridge.py:124-165` 的 `_dom_tree`/`_element_info`/`_find`/`_click_element`/`_type_text`/`_press_key`/`_scroll`）。
+**源码机制**：`dom_scripts.py` 的 16 个模板都是「公共前缀（INIT_SCRIPT + MCP_ID_FN + ELEMENT_SUMMARY_FN）+ 具体逻辑」的字符串，参数位用 `%s`，调用方 `% json.dumps(...)` 填参（`bridge.py` 的 `_dom_tree`/`_element_info`/`_find`/`_click_element`/`_type_text`/`_press_key`/`_scroll`）。
 
 **借鉴方案（实测通过）**：用真实 `TYPE_TEXT` 模板注入含中文和引号的文本 `他说"你好"`，确认产物是 `const text = "\u4ed6\u8bf4\"\u4f60\u597d\""`——中文转 `\uXXXX`、引号转 `\\\"`，**注入安全**（PASS）。真实窗口再把 `DOM_TREE`/`FIND_ELEMENTS`/`CLICK_ELEMENT`/`READY_STATE` 注进去跑：`FIND_ELEMENTS` 按 `{tag:'p',text:'banana'}` 精确找到 1 个元素并返回 mcp id/bounds/text，`READY_STATE` 三信号全 True（PASS）。**纪律**：字符串填 JS 一律 `json.dumps`（默认 `ensure_ascii=True`），别手工拼引号。`CLICK_ELEMENT` 用的是 mcp 内部 id（`@data-mcp-id`），不是 html id——先 `find_element` 拿 id 再 click，这个两步流程别搞混（实测里直接传 html id 会报 `Element not found`，这是设计如此）。
 
@@ -181,7 +181,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 ## 附录 A：pywebview_mcp 完整源码符号地图（囊括全部代码）
 
-> 按文件列出 `pywebview_mcp/` 全部类/函数/方法（`:行号`），确保「所有代码」逐符号可定位。职责一句话；机制级展开见正文。
+> 按文件列出 `pywebview_mcp/` 全部类/函数/方法，确保「所有代码」逐符号可定位。职责一句话；机制级展开见正文。
 
 ### __main__.py — 零改源码注入的入口（2 符号）
 
@@ -203,7 +203,7 @@ patch 链里的 `_patched_create_window`（`:29`）与 `_patched_start`（`:34`�
 ### cdp.py + cdp_env.py — 截图通道（3 符号）
 
 - `pick_cdp_page_target`（`:12`，按 url_hint 选 page target，跳过 worker、无匹配回退候选）、`capture_screenshot`（`:32`，`/json` 拿 targets → WebSocket `Page.captureScreenshot` → base64 解码；`header=["Origin: http://127.0.0.1"]` 绕过 CDP 源校验）。
-- `ensure_webview2_cdp_flags`（`cdp_env.py:9`，`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 追加 `--remote-allow-origins=*`，必须在环境创建前设）。
+- `ensure_webview2_cdp_flags`（`cdp_env.py`，`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 追加 `--remote-allow-origins=*`，必须在环境创建前设）。
 
 ### launch.py — 隔离注入与启动（12 符号）
 
