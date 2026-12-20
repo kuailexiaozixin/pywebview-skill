@@ -60,7 +60,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 * `manifest.json` 的 `exclude` 列表在同步替换前剔除无用文件（.git/、CI 配置、文档构建产物、品牌素材），**不影响 pywebview 运行功能代码**
 
-* `CODEMAP.md`、`examples/解读/`（示例解读文档集：总索引 + 共性模式 + 逐条目的深度解读）、`SKILL.md`、`manifest.json`、`SYNCLOG.md` 是**自研编排文件**，绝不随上游替换；`references/` 下的自研文档（`01-window-and-lifecycle.md` ~ `06-window-qa-tooling.md`）与 `scripts/` 的 `ui_window_verify.py` / `ui_automate.py` / `pywebview_capability_probe.py` / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`project-blueprints/` 项目蓝图 + `backends/` 后端专属模板 + `shared/launcher.py` 启动引擎）同属自研内容，同样不随 `sync` 替换；`docs/Microsoft Edge WebView2 Runtime` 是同步产物（微软官方文档）
+* `CODEMAP.md`、`examples/解读/`（示例解读文档集：总索引 + 共性模式 + 逐条目的深度解读）、`SKILL.md`、`manifest.json`、`SYNCLOG.md` 是**自研编排文件**，绝不随上游替换；`references/` 下的自研文档（`00-official-docs-map.md` ~ `08-webview2-browser-extensions.md`）与 `scripts/` 的 `ui_window_verify.py` / `ui_automate.py` / `pywebview_capability_probe.py` / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`project-blueprints/` 项目蓝图 + `backends/` 后端专属模板 + `shared/launcher.py` 启动引擎）同属自研内容，同样不随 `sync` 替换；`docs/Microsoft Edge WebView2 Runtime` 是同步产物（微软官方文档）
 
 * 功能代码锚点（`track_upstream.py` 第 2 线）：`webview/__init__.py`、`webview/js/api.js`、`webview/platforms/edgechromium.py`、`webview/window.py` 必须存在
 
@@ -73,7 +73,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 0. 官方入门三件套：[pywebview 概览](pywebview/docs/README.md)（用系统引擎、设计取向）→ [Usage 最小用法](pywebview/docs/guide/usage.md)（create_window/多窗口/事件/js_api 起步）→ [API 参考](pywebview/docs/api/README.md)（每个方法的参数/返回值/异常签名）；按阶段定位到具体某一篇见 [官方文档工作流导航](references/00-official-docs-map.md)
 1. 先翻 `CODEMAP.md` §7.1（上游 mini 示例的路由表）找对应功能面的脚本
 2. 再看 [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) 的"按功能面索引"找完整项目中的落地方式；要对某个项目做**机制级深度解读**（架构/设计思想/源码符号/可借鉴实践/局限批判），读 `examples/解读/` 下对应一篇（每个条目各一篇，含末尾的跨栈对照案例 median-browser，见 [解读总索引](examples/解读/README.md)）
-3. 窗口形态 / 首帧遮罩查 [03 DOM 与样式](references/03-dom-and-styling.md)；托盘 / 任务栏 / 全局热键 / 单实例查 [04 原生交互](references/04-native-interaction.md)；高频投递与求值纪律查 [02 JS↔Python 桥接](references/02-js-python-bridge.md)
+3. 窗口形态 / 首帧遮罩查 [03 DOM 与样式](references/03-dom-and-styling.md)；托盘 / 任务栏 / 全局热键 / 单实例查 [04 原生交互](references/04-native-interaction.md)；高频投递与求值纪律查 [02 JS↔Python 桥接](references/02-js-python-bridge.md)；WebView2 原生浏览器扩展（AreBrowserExtensionsEnabled / AddBrowserExtensionAsync，pywebview 未暴露、走油猴脚本替代）查 [08 WebView2 浏览器扩展](references/08-webview2-browser-extensions.md)
 
 **排异常时**（"为什么 X 行为不对"）：
 
@@ -116,7 +116,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 - **进阶需求**：文件关联、单实例唤起、自动更新、远程调试端口
 - **约束**：性能（阻塞任务能否移后台线程）、安全（暴露哪些 API、`ALLOWED_ORIGINS`）
 
-**能力账本**：自带窗口 / 桥接 / DOM / 状态 / 下载 / 菜单 / 对话框；需自补托盘、任务栏、全局热键、单实例、自动更新、权限与签名（见 [04 原生交互](references/04-native-interaction.md) 与 [07 PyInstaller 集成](references/07-pyinstaller-intergration.md)）。**已知限制**：Windows 透明窗口与 shadow 互斥、click-through 未解、frameless 缩放依赖 WinUI3（见 [03 DOM 与样式](references/03-dom-and-styling.md) 透明节）。
+**能力账本**：自带窗口 / 桥接 / DOM / 状态 / 下载 / 菜单 / 对话框；需自补托盘、任务栏、全局热键、单实例、自动更新、权限与签名（见 [04 原生交互](references/04-native-interaction.md) 与 [07 PyInstaller 集成](references/07-pyinstaller-intergration.md)）；原生浏览器扩展 pywebview 不支持，用油猴脚本替代（见 [08 WebView2 浏览器扩展](references/08-webview2-browser-extensions.md)）。**已知限制**：Windows 透明窗口与 shadow 互斥、click-through 未解、frameless 缩放依赖 WinUI3（见 [03 DOM 与样式](references/03-dom-and-styling.md) 透明节）。
 
 **判据**：能一句话说清「什么平台、装什么、怎么连、发给谁」，并已判定用不用 pywebview。说不清先补需求，不进入编码。
 
