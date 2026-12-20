@@ -2,7 +2,7 @@
 
 name: pywebview
 description: >
-  pywebview 桌面 WebView 库参考技能，把上游源码与真实示例编成可用的工程参考。具体功能：① 上游完整源码 + CODEMAP 模块路由——查某 API 行为在哪实现、按不变式诊断表排异常；② 真实示例（应用/框架 + pywebview-mcp 运行中窗口验证工具）的架构、桥接 4 模式、线程模型、打包模式；③ 使用工作流 SOP（需求分析 → 定后端 → 选骨架 → js_api Controller → 桥接 → 线程模型 → 安全 → 自动化测试 → 打包分发 → 调试排障，从零到可分发）；④ 窗口形态与 Region 裁剪、首帧遮罩、托盘/任务栏/全局热键等原生外壳、高频投递纪律与构建环境隔离。用途：写/改 pywebview 桌面应用、查 API 行为与异常根因、按 SOP 搭应用并做 js_api 自动化测试。
+  pywebview 桌面 WebView 库参考技能，把上游源码与真实示例编成可用的工程参考。具体功能：① 上游完整源码 + CODEMAP 模块路由——查某 API 行为在哪实现、按不变式诊断表排异常；② 真实示例（应用/框架 + pywebview-mcp 运行中窗口验证工具）的架构、桥接 4 模式、线程模型、打包模式，及 CDP 作为 UI 测试/调试/自动化操作核心工具的用法（进程内调用与外部端口两条路、截图与操作分通道）；③ 使用工作流 SOP（需求分析 → 定后端 → 选骨架 → js_api Controller → 桥接 → 线程模型 → 安全 → 自动化测试 → 打包分发 → 调试排障，从零到可分发）；④ 窗口形态与 Region 裁剪、首帧遮罩、托盘/任务栏/全局热键等原生外壳、高频投递纪律与构建环境隔离。用途：写/改 pywebview 桌面应用、查 API 行为与异常根因、按 SOP 搭应用并做 js_api 自动化测试。
 license: MIT
 ---
 
@@ -204,7 +204,7 @@ webview.start()
 
 ### 阶段 9 · 自动化测试（在打包前把回归兜住）
 
-- **怎么测（程序化通道，不靠 `debug=True`）**：`debug=True` 只开给人看的 DevTools GUI 窗口，给不了可断言的值；自动化测试走「喂进 → 拿回可判断值」的通道——js_api 直接单测 / `evaluate_js` 探针 / 打包后 `smoke_test` /（可选）pywebview-mcp 的 CDP+桥。手工排障才用 `debug=True`（见阶段 11）。
+- **怎么测（程序化通道，不靠 `debug=True`）**：`debug=True` 只开给人看的 DevTools GUI 窗口，给不了可断言的值；自动化测试走「喂进 → 拿回可判断值」的通道——js_api 直接单测 / `evaluate_js` 探针 / 打包后 `smoke_test` / pywebview-mcp 的 CDP+桥。**CDP（Chrome DevTools Protocol）是 UI 层测试、调试与自动化操作的核心工具**：逻辑用 js_api 单测/求值探针守，而「窗口真的渲染了吗、按钮点了变了吗、布局溢出没」这类只能靠底层渲染器 CDP 截图 + 外部驱动（pywebview-mcp 的两通道，见其[解读](examples/解读/08-pywebview-mcp.md)）——这也是它区别于 Selenium/Playwright（只管浏览器、管不了桌面壳）的关键。手工排障才用 `debug=True`（见阶段 11）。
 - **借上游测试套件当判据**：`pywebview/tests/`（44 个 `test_*.py`，各测一个 API 面；`conftest.py` 提供「建窗口/等事件」fixtures；`smoke_test/` 是打包后冒烟）。跑法与覆盖面见 [CODEMAP §7.2](CODEMAP.md)。
 - **给自己的 js_api 按风险面补断言**：
   - 序列化：int/str/dict/list 直传、dataclass→dict、不可序列化 raise（`test_js_api` + `test_serialization`）
@@ -232,7 +232,7 @@ webview.start()
 ### 阶段 11 · 调试与排障
 
 - `webview.start(debug=True)` 开 DevTools；`REMOTE_DEBUGGING_PORT` 外接 Playwright / Chrome DevTools；调试手段与常见问题见 [pywebview 官方调试文档](pywebview/docs/guide/debugging.md) 与 [FAQ](pywebview/docs/guide/faq.md)；WebView2 性能瓶颈定位与工具见 [WebView2 官方性能文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/performance.md)
-- **CDP 辨别**：`debug=True`/F12 只开 DevTools 界面，**不等于对外暴露 CDP 端口**；外部工具（Playwright/MCP）接管须显式开 `--remote-debugging-port`。pywebview 侧设 `webview.settings['REMOTE_DEBUGGING_PORT']`（start 前、只读字典改已有键）即可。官方 CDP 三种用法、NuGet 包弃用与 F12≠端口的完整辨析见 [pywebview-mcp 解读](examples/解读/08-pywebview-mcp.md) 与 [WebView2 官方 CDP 文档](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)
+- **CDP 是调试/自动化的核心工具**（贯穿阶段 9 的 UI 自动化与本阶段的排障）：外部工具靠它截图、读 DOM、注入操作、接管运行中窗口，是 pywebview 桌面壳里唯一能「看见并驱动真实窗口」的通道。`debug=True`/F12 只开 DevTools 界面，**不等于对外暴露 CDP 端口**；外部工具（Playwright/MCP）接管须显式开 `--remote-debugging-port`。pywebview 侧设 `webview.settings['REMOTE_DEBUGGING_PORT']`（start 前、只读字典改已有键）即可。官方 CDP 三种用法、NuGet 包弃用与 F12≠端口的完整辨析见 [pywebview-mcp 解读](examples/解读/08-pywebview-mcp.md) 与 [WebView2 官方 CDP 文档](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)
 - **`evaluate_js` 卡住**：`closing`/`destroy` 前后别调（窗口销毁时同步等待会挂），用 `run_js`（不取结果）或超时检测兜底（StellarHub）；普通回调里偶发卡 60 秒是 4/5.x 的版本相关坑，6.2.1 实测毫秒级，先用探针计时定性再改架构（见 [02 JS↔Python 桥接](references/02-js-python-bridge.md)）
 
 **主线**：需求分析 → 定后端 → 选骨架（含多窗口）→ 一个 js_api Controller → 4 模式选桥 → **投递而不求值** → 收敛安全暴露面 → **自动化测试兜底** → 按 `sys.frozen` 打包并随分发自检 → debug 排障。
