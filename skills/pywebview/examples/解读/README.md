@@ -139,6 +139,8 @@
 | HTTP 桥 + evaluate_js / call_api / 日志捕获 | [pywebview-mcp/pywebview_mcp/bridge.py](../pywebview-mcp/pywebview_mcp/bridge.py) |
 | CDP 截图 + WebView2 CDP flag | [pywebview-mcp/pywebview_mcp/cdp.py](../pywebview-mcp/pywebview_mcp/cdp.py) + [cdp_env.py](../pywebview-mcp/pywebview_mcp/cdp_env.py)（详见[解读第 8 篇](08-pywebview-mcp.md)） |
 
+> **CDP 能力面**（跨项目抽象）：Chromium 系（WebView2/Qt）的 DevTools 协议用于「补平台未实现的能力」，本例走「外部开端口 + websocket 接管」一条路；注意 F12/`debug=True` 只开 DevTools 界面、不等于暴露 CDP 端口。官方三种用法的完整分类与辨析见[解读第 8 篇](08-pywebview-mcp.md) 与 [WebView2 官方 CDP 文档](../../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)。
+
 ---
 
 ## 通用模式速查
@@ -268,7 +270,7 @@ pywebview 的 GUI 事件循环（Qt / Cocoa / WinForms 的 `exec()` / `run()`）
 
 ## 架构设计原则
 
-从 7 个示例中可提取 7 条反复出现的架构决策（各篇解读有更深入的机制级展开）：
+从各示例中可提取反复出现的架构决策（各篇解读有更深入的机制级展开）：
 
 ### 1. js_api 作为 Controller（单一入口）
 

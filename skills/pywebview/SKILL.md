@@ -232,6 +232,7 @@ webview.start()
 ### 阶段 11 · 调试与排障
 
 - `webview.start(debug=True)` 开 DevTools；`REMOTE_DEBUGGING_PORT` 外接 Playwright / Chrome DevTools；调试手段与常见问题见 [pywebview 官方调试文档](pywebview/docs/guide/debugging.md) 与 [FAQ](pywebview/docs/guide/faq.md)；WebView2 性能瓶颈定位与工具见 [WebView2 官方性能文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/performance.md)
+- **CDP 辨别**：`debug=True`/F12 只开 DevTools 界面，**不等于对外暴露 CDP 端口**；外部工具（Playwright/MCP）接管须显式开 `--remote-debugging-port`。pywebview 侧设 `webview.settings['REMOTE_DEBUGGING_PORT']`（start 前、只读字典改已有键）即可。官方 CDP 三种用法、NuGet 包弃用与 F12≠端口的完整辨析见 [pywebview-mcp 解读](examples/解读/08-pywebview-mcp.md) 与 [WebView2 官方 CDP 文档](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)
 - **`evaluate_js` 卡住**：`closing`/`destroy` 前后别调（窗口销毁时同步等待会挂），用 `run_js`（不取结果）或超时检测兜底（StellarHub）；普通回调里偶发卡 60 秒是 4/5.x 的版本相关坑，6.2.1 实测毫秒级，先用探针计时定性再改架构（见 [02 JS↔Python 桥接](references/02-js-python-bridge.md)）
 
 **主线**：需求分析 → 定后端 → 选骨架（含多窗口）→ 一个 js_api Controller → 4 模式选桥 → **投递而不求值** → 收敛安全暴露面 → **自动化测试兜底** → 按 `sys.frozen` 打包并随分发自检 → debug 排障。

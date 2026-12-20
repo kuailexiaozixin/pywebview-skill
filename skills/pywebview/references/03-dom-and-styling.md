@@ -60,6 +60,8 @@ p.remove()                      # 删除自身
 | `SHOW_DEFAULT_MENUS` | `True` | 显示默认右键菜单 |
 | `WEBVIEW2_RUNTIME_PATH` | `None` | 指定 WebView2 固定版本运行时路径（离线/受控环境部署） |
 
+**`REMOTE_DEBUGGING_PORT` 的写法约束**（源码实证，易踩）：`webview.settings` 是 `ImmutableDict`（`webview/util.py:266`）——**不能新增键、不能删键，只能改已存在的键**，写新键抛 `KeyError`；该键默认 `None`（`webview/__init__.py:115`），赋值必须在 `webview.start()` 之前才生效。它与 `debug` 是**两套独立开关**：`debug` 控 F12 DevTools 界面，`REMOTE_DEBUGGING_PORT` 控底层渲染器的 CDP 端口（实现在 `webview2core.py:76-77` 的 `_build_browser_args`，向 `AdditionalBrowserArguments` 追加 `--remote-debugging-port=<port>`；Qt 后端在 `qt.py:1052-1055` 同款注入），两者可组合。`debug=True`/F12 只开给人看的界面，**不等于对外暴露 CDP 端口**——外部工具接管须显式设此键。CDP 三种用法与官方分类见 [WebView2 官方 CDP 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)，案例落地见 [pywebview-mcp 解读](../examples/解读/08-pywebview-mcp.md)。
+
 ## 外部链接行为的内部实现
 
 webbrowser.open`：外链行为的内部实现（实证 6.2.1 源码）

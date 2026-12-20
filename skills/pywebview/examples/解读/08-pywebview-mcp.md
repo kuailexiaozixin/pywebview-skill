@@ -74,6 +74,8 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 **通道选择判据**：要"看"（截图）走 CDP 且仅 Win/WebView2/Qt；要"操作/读 DOM/调 API"走 evaluate_js，全平台。README 也点明"Prefer call_api() when js_api exists"——有 js_api 时优先调它而非模拟点击。
 
+**本案例在官方 CDP 三种用法中的位置**：微软 [官方 CDP 文档](../../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md) 把 CDP 定位为「实现 WebView2 平台尚未实现的功能」，列三种用法——① 进程内 `CallDevToolsProtocolMethodAsync`/`...ForSessionAsync`（Win32 对应 `ICoreWebView2::CallDevToolsProtocolMethod`）；② NuGet `DevToolsProtocolExtension` 强类型包装（已弃用，但 1.0.824/1.0.2271/1.0.2901 仍可下载）；③ 开 `--remote-debugging-port` 让外部工具接入。**本案例走的是第 ③ 种**：pywebview 用 `REMOTE_DEBUGGING_PORT` 透传端口、MCP server 在**外部进程**用 websocket 消费 CDP，而非在 app 进程内调 `CallDevToolsProtocolMethodAsync`。这个选择是因为 MCP 是独立进程、要跨进程驱动；若只在本进程内补一个 WebView2 缺失的能力，官方更推荐 ①（无端口暴露面）。NuGet 包已弃用，新项目别用 ②。另外要区分：`debug=True`/F12 只是打开 DevTools 界面（Arthos/SzBrowser 的 F12 DevTools 属此类），**不等于对外暴露 CDP 端口**——外部接管必须显式开端口，本案例的 `REMOTE_DEBUGGING_PORT` 正是干这个。
+
 ## 五、核心机制链三：状态/日志与生命周期
 
 - **就绪判定**（`_ready_from`）：综合 `dom_ready`/`has_content`/`pywebview_ready`/`idle_ms`/`quiet_ms` 多维判断 app 是否真的就绪，而非单一信号——比"等 load 事件"稳健。
@@ -216,7 +218,7 @@ patch 链里的 `_patched_create_window`（`:29`）与 `_patched_start`（`:34`�
 
 `__getattr__`（`:4`，惰性导出，避免 import 时触发重依赖）。
 
-> **覆盖率**：以上附录 + 正文工具清单（22 工具）与三条机制链，覆盖了 `pywebview_mcp/` 全部 7 个文件的全部符号。tests/ 是验证代码（非工具本体），不在「项目代码」范围。
+> **覆盖率**：以上附录 + 正文工具清单与三条机制链，覆盖了 `pywebview_mcp/` 全部源码文件的全部符号。tests/ 是验证代码（非工具本体），不在「项目代码」范围。
 
 ---
 
