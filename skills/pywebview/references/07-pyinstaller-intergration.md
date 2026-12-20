@@ -11,7 +11,7 @@
 
 ## 打包入口与时序
 
-用冻结感知入口模板（`templates/web-desktop-packaged/src/main.py.tmpl`）：资源目录指向 `sys._MEIPASS`（只读），可写数据默认放 `sys.executable` 同级（EXE 旁）——安装位置由用户自定义、默认可写，程序数据一体、可整体搬移；仅当用户把程序装进只读目录时才改用 `%APPDATA%`。时序：先启动 Web 服务、绑定 `127.0.0.1`、等 HTTP 就绪再开窗；uvicorn `reload=False`；打包默认 `debug=False`（除非明确要 DevTools）。
+用冻结感知入口（pyinstaller 技能的通用模板 `templates/generic-desktop/src/main.py.tmpl`，MODE 三态 + `sys.frozen` 分叉；本技能 `templates/web-desktop-source/src/main.py.tmpl` 是源码运行版、无冻结分叉）：资源目录指向 `sys._MEIPASS`（只读），可写数据默认放 `sys.executable` 同级（EXE 旁）——安装位置由用户自定义、默认可写，程序数据一体、可整体搬移；仅当用户把程序装进只读目录时才改用 `%APPDATA%`。时序：先启动 Web 服务、绑定 `127.0.0.1`、等 HTTP 就绪再开窗；uvicorn `reload=False`；打包默认 `debug=False`（除非明确要 DevTools）。真实项目的 spec 与入口见 `examples/` 下 StellarHub/KLine 等。
 
 ## pywebview hooks 与平台后端 hidden-import
 
@@ -148,6 +148,24 @@ a = Analysis(['src/main.py'],
 ```
 
 **头号陷阱**：把 `collect_submodules=[...]` / `collect_data=[...]` 当作 `Analysis()` 的 kwargs 直接传，在 PyInstaller 6.22.3 会被 `**_kwargs` **静默吞掉**——构建"成功"（exit 0）但零收集，运行时才报 `ModuleNotFoundError` / 数据缺失。写 `.spec` 时禁止这两种 kwargs 形态。
+
+## 生产级打包工程参考（StellarHub packaging 源码级）
+
+`examples/StellarHub/packaging/` 是一套完整的 pywebview 桌面应用打包工程（onedir + Inno Setup 安装包 + 便携 zip + 反杀软误报），以下是本技能前述纪律之外的**源码级增量**，按需取用。
+
+**① spec 的精准 excludes（比"排除整个库"更稳）**：StellarHub.spec 的 `excludes` 除常规的非 Windows 后端（`webview.platforms.qt/gtk/cocoa/cef`）、tkinter、测试库外，有两条值得照搬：`excludes=['pygments.formatters.img']`（Pygments 的可选图片 formatter 会 import Pillow，进而触发 PyInstaller 收集**全部 PIL 插件**；只排除该 formatter 而非整个 PIL，既瘦包又保留业务用 Pillow 的能力）；`excludes=['PIL._avif', 'PIL.AvifImagePlugin']`（AVIF 编解码器约 7.9 MB，图标只用 PNG/ICO/WebP 时纯属浪费）。**纪律**：exclude 要精确到触发链上的那个模块，别一刀切排掉业务可能用的整个库。
+
+**② pythonnet 便携版的 `exe.config`**：冻结包若经 zip 分发、用资源管理器解压后每个文件带"来自互联网"标记，.NET Framework 会拒绝加载 `Python.Runtime.dll`（报 `Failed to resolve Python.Runtime.Loader.Initialize`）。解法：随 EXE 放 `StellarHub.exe.config`，内容仅 `<loadFromRemoteSources enabled="true"/>`（微软 documented switch），由 build 脚本在 PyInstaller 之后 `Copy-Item` 过去（PyInstaller 的 `EXE()` 不生成它）。纯 CPython 应用不需要；**用 pythonnet/CLR 且发便携版必加**。
+
+**③ 应用 manifest 声明**：`StellarHub.manifest` 由 spec 的 `EXE(manifest=...)` 注入，声明四件事——`asInvoker`（普通用户启动，管理员是应用内选项）、Win7–11 的 `supportedOS`（避免 Windows 兼容垫片）、`dpiAware=true`（与 pywebview 运行时 `SetProcessDPIAware` 一致，避免首帧 DPI 跳变）、`longPathAware=true`（清理器/存储统计遍历深目录）。冻结态这些声明比运行时补更可靠。
+
+**④ 资源全代码生成、仓库无二进制素材**：`make_assets.py`（`:1` 起）用 PIL 从**同一个 tray logo** 画出全部素材——`.ico`（委托 `stellarhub.tray.make_icon_image`，16–40px 手工调小图）、Inno 向导大图/小图/背景各 5 种 DPI 尺寸（来自 Inno Setup 帮助的缩放表）、`version_info.txt`（PE 版本资源）、`project_stats.json`（统计源码字节数供"关于"页显示，因为安装版不带 .py 没法现场数）。深空背景用固定 `random.Random(seed)` 保证可复现（`_space` `:33`/`wizard_back` `:109`），轨道线 2× 超采样再缩放。**纪律**：资源由代码生成可避免二进制素材在多处不同步。
+
+**⑤ build.ps1 的两个工程陷阱**：其 `Run` 函数（`:34` 起）用 `Start-Process -RedirectStandardOutput/-RedirectStandardError` 把每步输出写文件，**刻意不走管道**——注释写明"测试故意留下的 ping 子进程会占住管道，构建永远不结束"；且读 `$p.Handle` 才保留退出码（Windows PowerShell 特性）。另一个：先 `unittest discover` 全过才继续（`never package a broken engine`），见该脚本第 2 步。
+
+**⑥ 反杀软误报的 bootloader 验证**：StellarHub 重编译 PyInstaller bootloader 后，用 `check_bootloader.py` 下载官方 wheel 比 SHA256 证明编译没被静默回退——完整手法见 [PyInstaller 故障排除](../../pyinstaller/references/07-troubleshooting.md) 的「编译完必须验证」节。
+
+> 便携版 marker、自更新协议（`/SELFUPDATE` + `--warm`）、WebView2 官网现拉 vs 随包分发的取舍见 [Inno Setup 安装包](../../pyinstaller/references/09-installer-innosetup.md) 的「进阶机制」节。
 
 ## 入口加固：双击用户防"闪退"（真实事故沉淀）
 

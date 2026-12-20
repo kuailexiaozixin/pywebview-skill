@@ -60,7 +60,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 * `manifest.json` 的 `exclude` 列表在同步替换前剔除无用文件（.git/、CI 配置、文档构建产物、品牌素材），**不影响 pywebview 运行功能代码**
 
-* `CODEMAP.md`、`examples/解读/`（示例解读文档集：总索引 + 共性模式 + 逐条目的深度解读）、`SKILL.md`、`manifest.json`、`SYNCLOG.md` 是**自研编排文件**，绝不随上游替换；`references/` 下的自研文档（`01-window-and-lifecycle.md` ~ `06-window-qa-tooling.md`）与 `scripts/` 的 `ui_window_verify.py` / `ui_automate.py` / `pywebview_capability_probe.py` / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`shared/` 通用主模板 + `backends/` 四后端专属模板 + 蓝图）同属自研内容，同样不随 `sync` 替换
+* `CODEMAP.md`、`examples/解读/`（示例解读文档集：总索引 + 共性模式 + 逐条目的深度解读）、`SKILL.md`、`manifest.json`、`SYNCLOG.md` 是**自研编排文件**，绝不随上游替换；`references/` 下的自研文档（`01-window-and-lifecycle.md` ~ `06-window-qa-tooling.md`）与 `scripts/` 的 `ui_window_verify.py` / `ui_automate.py` / `pywebview_capability_probe.py` / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`web-desktop-source/` 唯一蓝图 + `backends/` 后端专属模板 + `shared/launcher.py` 启动引擎）同属自研内容，同样不随 `sync` 替换
 
 * 功能代码锚点（`track_upstream.py` 第 2 线）：`webview/__init__.py`、`webview/js/api.js`、`webview/platforms/edgechromium.py`、`webview/window.py` 必须存在
 

@@ -55,7 +55,7 @@ if ($PackageName -and $PackageName -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') {
 
 $scriptDir = Split-Path $MyInvocation.MyCommand.Path -Parent
 if (-not $BlueprintDir) {
-    $BlueprintDir = Join-Path $scriptDir "..\templates\project-blueprints\web-desktop-source"
+    $BlueprintDir = Join-Path $scriptDir "..\templates\web-desktop-source"
 }
 $BlueprintDir = Resolve-Path $BlueprintDir
 
