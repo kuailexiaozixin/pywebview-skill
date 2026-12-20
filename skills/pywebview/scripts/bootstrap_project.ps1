@@ -143,7 +143,7 @@ $jsonContent = @"
   "app_name": "$AppName",
   "use_venv": true,
   "auto_install": true,
-  "pip_index": "https://mirrors.aliyun.com/pypi/simple/"
+  "pip_index": ""
 }
 "@
 Write-File (Join-Path $ProjectDir "launcher.json") $jsonContent

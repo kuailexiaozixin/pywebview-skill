@@ -61,7 +61,9 @@ _DEFAULTS = {
     "install_note": "",       # auto_install=false 时展示给用户的说明
     "startup_note": "",       # 启动前的额外提示（如需要 API Key）
     "side_processes": [],     # 伴随子进程：[{cmd:[...], cwd:".", wait_port:int, wait_timeout:30}]
-    "pip_index": "https://mirrors.aliyun.com/pypi/simple/",
+    # 镜像不硬编码：默认走用户自己的 pip 配置（pip.conf / pip.ini / 环境变量）。
+    # 需要镜像时在 launcher.json 里填 pip_index，或用环境变量 PIP_INDEX_URL / PIP_INDEX 指定。
+    "pip_index": "",
 }
 
 
@@ -74,6 +76,10 @@ def _load_cfg() -> dict:
                 cfg.update({k: v for k, v in data.items() if k in _DEFAULTS})
         except Exception as e:
             sys.stderr.write(f"{TAG} 读取 launcher.json 失败，使用默认配置：{e}\n")
+    # 环境变量优先于配置文件：与 pip 自身约定一致，也便于 CI/多机外发时按环境注入。
+    env_index = os.environ.get("PIP_INDEX_URL") or os.environ.get("PIP_INDEX")
+    if env_index:
+        cfg["pip_index"] = env_index
     return cfg
 
 
