@@ -203,7 +203,7 @@ webview.start()
 
 ### 阶段 9 · 自动化测试（在打包前把回归兜住）
 
-- **怎么测（程序化通道，不靠 `debug=True`）**：`debug=True` 只开给人看的 DevTools GUI 窗口，给不了可断言的值；自动化测试走「喂进 → 拿回可判断值」的通道——js_api 直接单测 / `evaluate_js` 探针 / 打包后 `smoke_test` / pywebview-mcp 的 CDP+桥。**CDP（Chrome DevTools Protocol）是 UI 层测试、调试与自动化操作的核心工具**：逻辑用 js_api 单测/求值探针守，而「窗口真的渲染了吗、按钮点了变了吗、布局溢出没」这类靠底层渲染器 CDP 截图 + 外部驱动（pywebview-mcp 的两通道，见其[解读](examples/解读/08-pywebview-mcp.md)）。要精确区分：Playwright/Selenium **默认 launch 自己的浏览器**时确实管不到桌面壳里的 WebView，但 Playwright 用 `connect_over_cdp(ws_url)` 附着到宿主开的 CDP 端口后**就能驱动真实窗口**（实测进程内/外用 `ws://localhost:<端口>`，读 DOM、注入、截图全通，且不需要浏览器二进制）——这也是「内置 Playwright 自指自动化宿主」可行的原理，完整方案见 [解读 09](examples/解读/09-内置Playwright自指自动化.md)。手工排障才用 `debug=True`（见阶段 11）。
+- **怎么测（程序化通道，不靠 `debug=True`）**：`debug=True` 只开给人看的 DevTools GUI 窗口，给不了可断言的值；自动化测试走「喂进 → 拿回可判断值」的通道——js_api 直接单测 / `evaluate_js` 探针 / 打包后 `smoke_test` / pywebview-mcp 的 CDP+桥。**CDP（Chrome DevTools Protocol）是 UI 层测试、调试与自动化操作的核心工具**：逻辑用 js_api 单测/求值探针守，而「窗口真的渲染了吗、按钮点了变了吗、布局溢出没」这类靠底层渲染器 CDP 截图 + 外部驱动（pywebview-mcp 的两通道，见其[解读](examples/解读/08-pywebview-mcp.md)）。要精确区分：Playwright/Selenium **默认 launch 自己的浏览器**时确实管不到桌面壳里的 WebView，但 Playwright 用 `connect_over_cdp(ws_url)` 附着到宿主开的 CDP 端口后**就能驱动真实窗口**（进程内/外用 `ws://localhost:<端口>` 读 DOM、注入、截图全通，且不需要浏览器二进制）——这也是「内置 Playwright 自指自动化宿主」可行的原理，完整方案见 [解读 09](examples/解读/09-内置Playwright自指自动化.md)。手工排障才用 `debug=True`（见阶段 11）。
 - **借上游测试套件当判据**：`pywebview/tests/`（44 个 `test_*.py`，各测一个 API 面；`conftest.py` 提供「建窗口/等事件」fixtures；`smoke_test/` 是打包后冒烟）。跑法与覆盖面见 [CODEMAP §7.2](CODEMAP.md)。
 - **给自己的 js_api 按风险面补断言**：
   - 序列化：int/str/dict/list 直传、dataclass→dict、不可序列化 raise（`test_js_api` + `test_serialization`）

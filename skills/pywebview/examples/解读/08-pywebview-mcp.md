@@ -43,7 +43,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 **应用内 HTTP 桥路由**（`bridge.py` 的 `_Handler.do_GET`/`do_POST`，`:263-336`）：GET 有 `/screenshot`（只回 CDP 元数据）、`/dom`、`/element/{id}`、`/logs`、`/app`、`/health`、`/ready`、`/idle`、`/actions`；POST 有 `/element/{id}/click`、`/element/{id}/type`、`/click`（坐标）、`/key`、`/scroll`、`/find`、`/eval`、`/py_eval`、`/api`、`/action`。**关键设计**：`/health` 刻意不调 `evaluate_js`（`:207-211` 的 `_health` 只回 `{ok,bridge,has_window}`），UI 线程忙时仍能应答——这是「探活在忙时不阻塞」的范本。
 
-**注入页 JS 模板**（`dom_scripts.py`，16 个）：`INIT_SCRIPT`/`MCP_ID_FN`/`ELEMENT_SUMMARY_FN` 是公共前缀，`DOM_TREE`/`ELEMENT_INFO`/`FIND_ELEMENTS`/`CLICK_ELEMENT`/`CLICK_COORD`/`TYPE_TEXT`/`PRESS_KEY`/`SCROLL`/`LIST_ACTIONS`/`TRIGGER_ACTION`/`READY_STATE`/`IDLE_STATE`/`APP_STATE` 是具体模板；参数一律用 `% json.dumps(...)` 填充（实测确认 `ensure_ascii=True` 把中文转 `\uXXXX`、引号转 `\"`，防 U+2028/2029 破坏 JS 字面量）。
+**注入页 JS 模板**（`dom_scripts.py`，16 个）：`INIT_SCRIPT`/`MCP_ID_FN`/`ELEMENT_SUMMARY_FN` 是公共前缀，`DOM_TREE`/`ELEMENT_INFO`/`FIND_ELEMENTS`/`CLICK_ELEMENT`/`CLICK_COORD`/`TYPE_TEXT`/`PRESS_KEY`/`SCROLL`/`LIST_ACTIONS`/`TRIGGER_ACTION`/`READY_STATE`/`IDLE_STATE`/`APP_STATE` 是具体模板；参数一律用 `% json.dumps(...)` 填充（`ensure_ascii=True` 把中文转 `\uXXXX`、引号转义，防 U+2028/2029 破坏 JS 字面量）。
 
 ## 三、核心机制链一：零改源码的注入（launch.py）
 
@@ -68,7 +68,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 **通道 B：截图走底层渲染器的 CDP**（`cdp.py` + `cdp_env.py`）
 - `capture_screenshot`：`httpx.get("http://127.0.0.1:{cdp_port}/json")` 找 page target → websocket 连上 → 发 `Page.captureScreenshot`。
-- **实测坑（2026-12-21）**：源码把 host 写死为 `127.0.0.1`，但本机 WebView2 159 实测 `127.0.0.1:<端口>/json` 返回 404、`localhost:<端口>` 与 `[::1]:<端口>` 才返回 200（端点绑定 IPv6/localhost）；写死 IPv4 会在这种配置下让截图通道拿到错误页再 `.json()` 崩溃。借鉴时应让 host 可配置或优先 `localhost`/`ws://`，别写死 127.0.0.1。
+- **host 写死的坑**：源码把 host 写死为 `127.0.0.1`，但部分 WebView2 版本/配置下 `127.0.0.1:<端口>/json` 返回 404、`localhost:<端口>` 与 `[::1]:<端口>` 才返回 200（端点绑定 IPv6/localhost）；写死 IPv4 会在这种配置下让截图通道拿到错误页再 `.json()` 崩溃。借鉴时应让 host 可配置或优先 `localhost`/`ws://`，别写死 127.0.0.1。
 - **CDP 不是 pywebview 自有协议**，是底层渲染器（WebView2/Qt Chromium）的原生 CDP；pywebview 只通过 `REMOTE_DEBUGGING_PORT` 设置把 `--remote-debugging-port` 透传给渲染器。
 - **仅 edgechromium/qt 有 CDP 口**，macOS Cocoa / Linux GTK 无截图能力。精度补充：Windows 上实际后端是 `edgechromium.py` 的 `WinFormsEdgeChrome`，它继承 `webview2core.py` 的 `WebView2Core`，`--remote-debugging-port` 的构建逻辑在基类 `webview2core.py:_build_browser_args`（读取 `webview.settings['REMOTE_DEBUGGING_PORT']`）——所以"edgechromium 有 CDP"是结果正确，实现在 webview2core 基类。
 - `cdp_env.ensure_webview2_cdp_flags()`：设 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 追加 `--remote-allow-origins=*`——**WebView2 默认拒绝 CDP WebSocket 客户端（403）**，必须在环境创建前设这个 flag。这是截图能工作的关键前提。
@@ -131,7 +131,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 - **eval_python 是巨大风险面**：在 app 进程 eval 任意代码，仅适合本地调试，绝不能暴露到不受信网络。
 - **截图平台受限**：CDP 截图仅 edgechromium/qt，macOS/Linux 用户拿不到截图——README 已诚实标注，但功能不完整。
-- **依赖 WebView2 CDP flag（为何必须，实测厘清）**：`cdp.py` 用 `websocket.create_connection(..., header=['Origin: http://127.0.0.1'])` **主动带 Origin**，而 Python `websocket-client` 即使不传 header 也**自动补 Origin**——实测未设 `--remote-allow-origins=*` 时，带 Origin 与不带 Origin 的握手**都 403**（body：`Rejected an incoming WebSocket connection from the ... origin`）。所以本例必须先 `ensure_webview2_cdp_flags` 放行、再带 Origin 握手，这是一套自洽方案（放行后带任何 Origin 或不带都 OK）。**另一套方案**是不带 Origin（Node 原生 WebSocket / Playwright 框架自动处理，或 `websocket-client` 用 `suppress_origin=True`），此时无需放行 flag、安全性更高——见 browser-automation 的 governance 纪律。两套互斥，按客户端库是否自动补 Origin 选用，本例选前者是因为它主动带 Origin。
+- **依赖 WebView2 CDP flag（为何必须）**：`cdp.py` 用 `websocket.create_connection(..., header=['Origin: http://127.0.0.1'])` **主动带 Origin**，而 Python `websocket-client` 即使不传 header 也**自动补 Origin**——未设 `--remote-allow-origins=*` 时，带 Origin 与不带 Origin 的握手**都 403**（body：`Rejected an incoming WebSocket connection from the ... origin`）。所以本例必须先 `ensure_webview2_cdp_flags` 放行、再带 Origin 握手，这是一套自洽方案（放行后带任何 Origin 或不带都 OK）。**另一套方案**是不带 Origin（Node 原生 WebSocket / Playwright 框架自动处理，或 `websocket-client` 用 `suppress_origin=True`），此时无需放行 flag、安全性更高——见 browser-automation 的 governance 纪律。两套互斥，按客户端库是否自动补 Origin 选用，本例选前者是因为它主动带 Origin。
 - **外部工具、不随技能分发**：本例是"按需拉起"的工具（`uvx --from git+...`），不在技能运行时路径上——它的 SKILL 在 `skills/pywebview-mcp/SKILL.md` 单独分发。
 - **注入机制版本敏感**：monkey-patch `webview.start` 依赖 pywebview 内部实现，pywebview 升级可能破坏——上游锁定 `pywebview>=6.0`。
 
@@ -150,33 +150,29 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 ---
 
-## 源码级机制链（续）：本轮实测的借鉴方案
+## 源码级机制链（续）：就绪与注入的深层细节
 
-本轮（对照 pywebview 能力拓展）把上文工具清单背后的机制逐项实测。**实测口径**：临时 venv 装 `pywebview==6.2.1` + mcp 依赖，从项目源码直接 import 真实函数跑断言，并起真实窗口注入 DOM 脚本——纯逻辑 12 项 + 真实窗口 5 项全 PASS；过程中纠正测试脚本自身 4 处错误（缺 packaging/httpx、`_ready_from` 的 `idle_ms >= quiet_ms` 语义、`ensure_ascii` 转义断言方向、DOM 模板参数个数）。验证脚本与 venv 收尾清理，不进技能。
-
-### 续-1 就绪判定与健康探针（实测通过）
+### 续-1 就绪判定与健康探针
 
 **源码机制**：`_ready_from(dom_ready, has_content, pywebview_ready, idle_ms, quiet_ms)`（`bridge.py`）是纯函数——`return dom_ready and has_content and pywebview_ready and idle_ms >= quiet_ms`，四条件全满足才 ready。纯函数设计让它可脱离 pywebview 单测。`/ready` 端点（`:283`）把注入页 `READY_STATE` 采集的四个原始信号喂给它；`/health`（`:207-211`）则**刻意不碰 evaluate_js**，只回 `{ok, bridge, has_window}`。
 
-**借鉴方案（实测通过）**：从源码直接 import `_ready_from` 跑断言——`True/True/True/idle=800/quiet=500 → True`、pywebview 未就绪 → False、idle 不够安静 → False，全 PASS；`_health()` 返回结构 PASS。**纪律**：给桌面 app 做自动化驱动时，就绪判定要多维（DOM 完成 + 有内容 + API 就绪 + UI 静止），别只等 `load` 事件；健康探针必须独立于会阻塞的 API，否则 UI 线程卡在原生对话框时探活也会挂。
+**借鉴方案**：从源码直接 import `_ready_from` 跑断言——`True/True/True/idle=800/quiet=500 → True`、pywebview 未就绪 → False、idle 不够安静 → False；`_health()` 返回结构。**纪律**：给桌面 app 做自动化驱动时，就绪判定要多维（DOM 完成 + 有内容 + API 就绪 + UI 静止），别只等 `load` 事件；健康探针必须独立于会阻塞的 API，否则 UI 线程卡在原生对话框时探活也会挂。
 
-### 续-2 DOM 脚本模板的参数注入（实测通过）
+### 续-2 DOM 脚本模板的参数注入
 
 **源码机制**：`dom_scripts.py` 的 16 个模板都是「公共前缀（INIT_SCRIPT + MCP_ID_FN + ELEMENT_SUMMARY_FN）+ 具体逻辑」的字符串，参数位用 `%s`，调用方 `% json.dumps(...)` 填参（`bridge.py` 的 `_dom_tree`/`_element_info`/`_find`/`_click_element`/`_type_text`/`_press_key`/`_scroll`）。
 
-**借鉴方案（实测通过）**：用真实 `TYPE_TEXT` 模板注入含中文和引号的文本 `他说"你好"`，确认产物是 `const text = "\u4ed6\u8bf4\"\u4f60\u597d\""`——中文转 `\uXXXX`、引号转 `\\\"`，**注入安全**（PASS）。真实窗口再把 `DOM_TREE`/`FIND_ELEMENTS`/`CLICK_ELEMENT`/`READY_STATE` 注进去跑：`FIND_ELEMENTS` 按 `{tag:'p',text:'banana'}` 精确找到 1 个元素并返回 mcp id/bounds/text，`READY_STATE` 三信号全 True（PASS）。**纪律**：字符串填 JS 一律 `json.dumps`（默认 `ensure_ascii=True`），别手工拼引号。`CLICK_ELEMENT` 用的是 mcp 内部 id（`@data-mcp-id`），不是 html id——先 `find_element` 拿 id 再 click，这个两步流程别搞混（实测里直接传 html id 会报 `Element not found`，这是设计如此）。
+**借鉴方案**：用真实 `TYPE_TEXT` 模板注入含中文和引号的文本 `他说"你好"`，产物是 `const text = "\u4ed6\u8bf4\"\u4f60\u597d\""`——中文转 `\uXXXX`、引号转义，`ensure_ascii` 保证注入安全。真实窗口再把 `DOM_TREE`/`FIND_ELEMENTS`/`CLICK_ELEMENT`/`READY_STATE` 注进去跑：`FIND_ELEMENTS` 按 `{tag:'p',text:'banana'}` 精确找到 1 个元素并返回 mcp id/bounds/text，`READY_STATE` 三信号全 True。**纪律**：字符串填 JS 一律 `json.dumps`（默认 `ensure_ascii=True`），别手工拼引号。`CLICK_ELEMENT` 用的是 mcp 内部 id（`@data-mcp-id`），不是 html id——先 `find_element` 拿 id 再 click，这个两步流程别搞混（直接传 html id 会报 `Element not found`，这是设计如此）。
 
-### 续-3 系统服务封装：pywebview 窗口 API 的可用性（实测通过）
+### 续-3 系统服务封装：pywebview 窗口 API 的可用性
 
-**借鉴方案（实测通过）**：真实窗口读 `width/height` 正确（600×400）、`toggle_fullscreen()` 往返成功；6.2.1 的 `create_file_dialog`/`OPEN_DIALOG`/`SAVE_DIALOG`/`FOLDER_DIALOG`/`minimize`/`maximize`/`restore`/`toggle_fullscreen`/`destroy`/`screens` 全部存在（12 项 API 核对 PASS）。这与 [07 PPX 解读](07-ppx.md) 的 `SystemService` 实测互为印证——**两个项目都证明：pywebview 的原生窗口/对话框 API 在 6.2.1 上完整可用，做「前端控制原生窗口」无需逃逸到底层**。
+**借鉴方案**：真实窗口读 `width/height` 正确、`toggle_fullscreen()` 往返成功；6.2.1 的 `create_file_dialog`/`OPEN_DIALOG`/`SAVE_DIALOG`/`FOLDER_DIALOG`/`minimize`/`maximize`/`restore`/`toggle_fullscreen`/`destroy`/`screens` 全部存在。这与 [07 PPX 解读](07-ppx.md) 的 `SystemService` 互为印证——**pywebview 的原生窗口/对话框 API 在 6.2.1 上完整可用，做「前端控制原生窗口」无需逃逸到底层**。
 
 ### 续-4 能力分通道的架构经验（○ 中价值）
 
 **源码机制**：截图走 CDP（`cdp.py` + `cdp_env.py`，仅 edgechromium/qt），其余操作走 `evaluate_js`（全平台）；README 明确「有 js_api 时优先 `call_api()` 而非模拟点击」。`utils` 侧还有 `_request_with_retry`（`:146`）/`_should_retry`（`:130`）/`_bridge_gone`（`:213`）区分「临时抖动」与「桥真的没了」，以及 `_kill_proc_tree`（`:187`）优雅退出优先、超时强杀。
 
 **借鉴方案**：给 pywebview 应用做自动化/测试工具时，照此把「看」（截图）与「操作」（DOM/API）拆成独立通道并各自标注平台边界；重试逻辑要区分临时抖动与永久失联；停止进程先礼（请求 `window.destroy()`）后兵（杀进程树）。**纪律**：`eval_python` 在 app 进程执行任意代码，仅限本地可信调试，绝不能暴露到网络——这是借鉴时最该守住的安全线。
-
-> **实证小结**：pywebview-mcp 对 pywebview 的核心可借鉴价值在「外部驱动/观测运行中窗口」的完整范式——① 零改源码注入（白名单拷模块 + 隔离 PYTHONPATH，§三）；② 多维就绪 + 忙时探活（续-1，实测通过）；③ 安全的 DOM 脚本参数注入（续-2，实测通过）；④ 能力分通道 + 平台降级说明（§四、续-4）。它守的是 SKILL.md 阶段 9 单测守不到的「真实窗口」面，与 pytest/smoke_test 互补。
 
 ---
 
@@ -223,16 +219,14 @@ patch 链里的 `_patched_create_window`（`:29`）与 `_patched_start`（`:34`�
 
 ---
 
-## 附录 B：遗漏机制的本轮实测借鉴
+## 附录 B：补充机制细节
 
-对附录 A 里此前未展开、且能落到 pywebview 的机制，本轮做了本地实测（12 项全 PASS，脚本/venv 收尾清理）。
+**① `__main__._patch_webview` monkey-patch 结构**：把 `webview.create_window`/`webview.start` 替换成包装函数，调用链经过包装（create=1/start=1）。**这是「零改源码插桩」的核心手法**：不修改目标 app 一行代码，只在 `python -m pywebview_mcp` 入口处替换两个全局函数——`create_window` 包装里 `register_window` 记引用，`start` 包装里设 `REMOTE_DEBUGGING_PORT` 并在 `_wrapped` 里 `install_bridge`。**借鉴**：给任意 pywebview app 做无侵入插桩（自动化/监控/调试工具），这是比「让用户改源码加一行」更通用的范式；`_wrapped` 从 4 处兜底找 window 的写法值得照搬。
 
-**① `__main__._patch_webview` monkey-patch 结构（实测通过）**：实测把 `webview.create_window`/`webview.start` 替换成包装函数后，调用链确实经过包装（create=1/start=1，PASS）。**这是「零改源码插桩」的核心手法**：不修改目标 app 一行代码，只在 `python -m pywebview_mcp` 入口处替换两个全局函数——`create_window` 包装里 `register_window` 记引用，`start` 包装里设 `REMOTE_DEBUGGING_PORT` 并在 `_wrapped` 里 `install_bridge`。**借鉴**：给任意 pywebview app 做无侵入插桩（自动化/监控/调试工具），这是比「让用户改源码加一行」更通用的范式；`_wrapped` 从 4 处兜底找 window 的写法值得照搬。
+**② `cdp.pick_cdp_page_target` 目标选择**：按 url_hint 命中 page、排除 worker、无匹配回退候选。源码行为：`url_hint` 不匹配时跳过所有含 `http` 的页（避免选错页面），回退到最后一个非 http 候选——这不是 bug，是「宁可选 devtools 也不误选错页面」的策略。**借鉴**：多 WebView 实例/多标签场景用 CDP 截图时，需要这种按 URL 提示选目标 + 安全回退的逻辑。
 
-**② `cdp.pick_cdp_page_target` 目标选择（实测通过）**：实测按 url_hint 命中 page、排除 worker、无匹配回退候选，全 PASS。注意源码的真实行为：`url_hint` 不匹配时跳过所有含 `http` 的页（避免选错页面），回退到最后一个非 http 候选——这不是 bug，是「宁可选 devtools 也不误选错页面」的策略。**借鉴**：多 WebView 实例/多标签场景用 CDP 截图时，需要这种按 URL 提示选目标 + 安全回退的逻辑。
-
-**③ `launch._INJECT_FILES` 白名单（实测通过）**：实测确认白名单含 `bridge.py`/`__main__.py` 等、不含 `server.py`/`cdp.py`（PASS）。**这是依赖隔离的关键**：只把 app 真正需要的桥模块放进隔离 PYTHONPATH，绝不把 server 侧的 fastmcp/httpx/websocket-client 漏进 app 环境（否则 cffi 版本冲突）。**借鉴**：任何「往目标环境插桩」的场景，都要白名单最小化注入，别图省事整包拷。
+**③ `launch._INJECT_FILES` 白名单**：白名单含 `bridge.py`/`__main__.py` 等、不含 `server.py`/`cdp.py`。**这是依赖隔离的关键**：只把 app 真正需要的桥模块放进隔离 PYTHONPATH，绝不把 server 侧的 fastmcp/httpx/websocket-client 漏进 app 环境（否则 cffi 版本冲突）。**借鉴**：任何「往目标环境插桩」的场景，都要白名单最小化注入，别图省事整包拷。
 
 **④ `bridge._Handler` 的路由分层**：GET 9 路由（`/screenshot`/`/dom`/`/element/{id}`/`/logs`/`/app`/`/health`/`/ready`/`/idle`/`/actions`）与 POST 9 路由（`/element/{id}/click`/`/element/{id}/type`/`/click`/`/key`/`/scroll`/`/find`/`/eval`/`/py_eval`/`/api`/`/action`）一一对应 `_screenshot_meta`/`_dom_tree`/... 纯函数。**借鉴**：把「外部请求→内部能力」做成薄 HTTP 路由 + 纯函数层，纯函数可脱离 pywebview 单测（这正是 `_ready_from` 能独立测试的原因）——这是可测试性友好的架构。
 
-> **实证小结**：pywebview-mcp 对 pywebview 的核心可借鉴价值在「外部驱动/观测运行中窗口」的完整范式——① 零改源码注入（`__main__` monkey-patch + `launch` 隔离白名单，附录 B ①③，实测通过）；② 多维就绪 + 忙时探活（续-1，`_ready_from`/`_health`）；③ 安全的 DOM 脚本参数注入（续-2）；④ CDP 截图的目标选择与依赖隔离（附录 B ②，实测通过）；⑤ 能力分通道 + 平台降级说明（正文 §四）。它守的是 SKILL.md 阶段 9 单测守不到的「真实窗口」面。
+
