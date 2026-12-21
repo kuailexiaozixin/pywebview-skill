@@ -178,6 +178,12 @@ def on_tray_show():
 
 > `webview.windows` 是模块级属性（不是函数），返回当前所有 `create_window()` 创建的窗口实例列表。`webview.active_window()` 返回当前聚焦的窗口（无聚焦窗口时返回 `None`）。两者均在 `webview.start()` 之前也可用（已创建但尚未启动时 `windows` 非空、`active_window()` 返回最后创建的窗口）。
 
+## 单实例与多标签（6.x 官方能力与边界）
+
+**单实例**：`webview.start(single_instance=True)` 是 6.x 官方能力——后续再启动同一 app 时，新进程把命令行参数交给已在运行的实例、随即退出，运行中的实例恢复显示并触发 `webview.events.started`。`events.started` 的回调拿到的是新启动时传入的 `args`（典型用于「文件关联/第二次双击打开某文件」）。**参数签名与事件语义以 [pywebview 官方文档](../pywebview/docs/api/README.md) 为准**；本机约束：① 单实例是 `start()` 的参数，不是 `create_window()` 的；② `events.started` 与 `events.loaded`（首屏就绪）是不同事件，别混用；③ 老版本 pywebview 无此能力，别照搬到 5.x。
+
+**多标签 / tab 管理**：pywebview 没有原生 tab 控件——一个 `Window` 对应一个原生窗口/一个 WebView。要 tab 形态只有两条路（按 SKILL.md「判据不满足停本步」取舍）：① **多窗口**：每个 `create_window()` 一个真窗口，用 `webview.windows` 管理、`window.show()/hide()` 或 `active_window()` 切换，适合「标签需独立进程/独立 UDF/可拖出成窗」；② **虚拟标签**：单窗口内用 JS/CSS 画 tab 条、切页时 `evaluate_js` 换 DOM 或 `load_url` 换页，适合「共享一次会话/轻量切换」。两者都不是原生浏览器 tab，别当成真 tab 期待（原生 tab 的会话隔离、后台挂起需自行实现）。具体 tab 条 UI 与状态同步属业务前端范畴，本技能不展开。
+
 ---
 
 

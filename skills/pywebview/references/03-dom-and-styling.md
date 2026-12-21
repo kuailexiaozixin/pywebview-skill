@@ -42,14 +42,15 @@ p.remove()                      # 删除自身
 
 ---
 
-## `webview.settings` 全 11 字段（6.2.1 默认值实测）
+## `webview.settings` 常用字段（默认值以源码为准）
 
-须在 `webview.start()` 之前设置。字段含义以[上游 api 文档](https://pywebview.flowrl.com/api/) 为准；下表为本机 6.2.1 逐字段读出的默认值，不一致即说明版本或运行环境已漂移：
+须在 `webview.start()` 之前设置。**字段全集与默认值以快照 `webview/__init__.py` 的 `settings` 字典为准**（版本升级后重读，不一致即说明版本或运行环境已漂移）；字段含义以 [pywebview 官方 API 参考](../pywebview/docs/api/README.md) 为准，本表只给本机实测中易错的默认值与坑：
 
 | 字段 | 默认值 | 说明 |
 |------|--------|------|
 | `ALLOW_DOWNLOADS` | `False` | 允许文件下载（见"文件下载"节） |
-| `ALLOW_FILE_URLS` | `True` | 允许 `file://` URL |
+| `ALLOW_FILE_URLS` | `False` | 允许 `file://` URL（**注意默认是 False**，源码实证；要加载本地 HTML 需显式设 True） |
+| `ALLOWED_ORIGINS` | `[]` | js_api 来源白名单（见 02 桥接篇安全边界） |
 | `DRAG_REGION_SELECTOR` | `'.pywebview-drag-region'` | 无边框拖拽区选择器 |
 | `DRAG_REGION_DIRECT_TARGET_ONLY` | `False` | 拖拽区是否仅元素自身生效 |
 | `DEFAULT_HTTP_PORT` | `42001` | 内置 http server 默认端口（本栈自管 uvicorn，一般不用） |
@@ -57,6 +58,8 @@ p.remove()                      # 删除自身
 | `OPEN_DEVTOOLS_IN_DEBUG` | `True` | debug 模式自动开 DevTools |
 | `REMOTE_DEBUGGING_PORT` | `None` | WebView2 远程调试端口（仅调试用途，界面质检不依赖此端口） |
 | `IGNORE_SSL_ERRORS` | `False` | 忽略 SSL 证书错误（仅调试用） |
+| `JS_API_MAX_DEPTH` | `10` | js_api 参数递归序列化深度上限 |
+| `LOG_FORMAT` | `'[%(name)s] %(levelname)-8s %(message)s'` | 应用日志格式 |
 | `SHOW_DEFAULT_MENUS` | `True` | 显示默认右键菜单 |
 | `WEBVIEW2_RUNTIME_PATH` | `None` | 指定 WebView2 固定版本运行时路径（离线/受控环境部署） |
 

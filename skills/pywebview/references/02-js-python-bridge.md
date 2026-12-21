@@ -84,9 +84,16 @@ window.state -= on_state     # 退订
 
 ⚠️ **`webview.token` 是内部密钥，禁止业务使用**：`webview.token` 是 pywebview 在 `util.guarded` 中用于校验 JS↔Python 桥接请求的随机令牌（模块级 `_TOKEN`，每次导入随机生成），**不是公开 API**，切勿在应用代码中读取或依赖它。
 
-## `evaluate_js` 的一个硬限制
+## `evaluate_js` 硬限制（返回值 / 异常 / 异步）
 
-传入的代码被包进普通函数体执行，**不能用顶层 `await`**（实证抛 SyntaxError）。需要异步逻辑时用 `.then()` 链，或由 Python 侧发起 HTTP 请求后再回灌结果。
+源码实证（`window.py` 的 `evaluate_js` 与各后端实现）集中在此，避免散落各处：
+
+- **不能顶层 `await`**：代码被包进普通函数体执行，顶层 `await` 抛 `SyntaxError`；异步逻辑用 `.then()` 链，或由 Python 侧发 HTTP 后再回灌结果。
+- **JS 异常重抛**：JS 里抛出的异常在 Python 侧以 `JavascriptException` 重抛（`window.py` docstring 明载），调用方应捕获它，别假设 evaluate 永远成功。
+- **Promise 与 callback**：传 `callback` 参数时，Promise resolve 的值回调给它（`window.py` 的 `_callbacks` 机制）；不传则同步取返回值。
+- **前置条件**：窗口尚未 loaded 或正在销毁时调用易卡/取不到值——见 SKILL.md 阶段 11 与 `closing`/`destroy` 前后别调的纪律；这类场景用 `run_js`（不取结果）或超时兜底。
+
+完整签名与参数以 [pywebview 官方 API 参考](../pywebview/docs/api/README.md) 为准，本节只记源码实证的硬限制。
 
 ## 求值通道：版本相关坑 + 高频投递纪律
 

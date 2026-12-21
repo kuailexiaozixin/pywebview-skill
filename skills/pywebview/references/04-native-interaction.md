@@ -121,6 +121,8 @@ window.clear_cookies()
 
 > ⚠️ **已修正**：`get_cookies()` **不接受任何参数**（签名 `(self)`）。pywebview 不提供"按 URL 过滤 cookie"的接口，调用 `get_cookies('http://...')` 会抛 `TypeError`。`clear_cookies()` 同样无参数（实证 6.2.1 两方法均为 `Window` 实例方法，真实存在）。
 
+**浏览级数据清理 `clear_data()`**：6.x 官方提供 `webview.clear_data(data)`，按 `WebsiteData` 枚举位（`COOKIES`/`CACHE`/`STORAGE`/`ALL`，可 `|` 组合）清除，比逐窗 `clear_cookies()` 更彻底（连 HTTP 缓存、localStorage/IndexedDB 一起清）。**参数与枚举以 [pywebview 官方 API 参考](../pywebview/docs/api/README.md) 为准**；本机源码实证的硬约束：① 必须在 `webview.start()` 之后、有打开窗口时调用，否则抛 `WebViewException`；② 首屏未加载完成且在阻塞 handler 里调用会抛异常（图中等首屏就绪）；③ Windows 上各窗口共享网站数据，清一次影响所有窗口；④ Qt 后端忽略 `WebsiteData.STORAGE`（告警）。「退出即清数据」应在 `closing` 事件里调它，别在 `start()` 前。
+
 ---
 
 ## 文件下载
