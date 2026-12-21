@@ -717,7 +717,7 @@ todos/
 ```
 
 - 模式：**纯 js_api 无 HTTP 服务器**（`create_window('assets/index.html', js_api=Api())`）。内置 Bottle server 仅服务静态文件（相对路径自动触发），业务逻辑全走 `pywebview.api.*`。
-- `Api` 类含 5 个方法（add/remove/edit/toggle item + toggleFullscreen）；JS 侧直接 `pywebview.api.addItem(title).then(...)`。
+- `Api` 类含 add/remove/edit/toggle item 与 toggleFullscreen 等方法；JS 侧直接 `pywebview.api.addItem(title).then(...)`。
 - `buildozer.spec` 提供 Android 打包配置（Kivy + pywebview[android]）。
 
 ---

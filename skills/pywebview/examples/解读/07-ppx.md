@@ -287,7 +287,7 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 - **runtime.py**：`create_application`（`:14`，动态 import 业务模块 + register_api）、`run_project`（`:29`）。
 - 各 `__init__.py`：包导出（0 函数，仅公共符号 re-export）。
 
-> **覆盖率**：以上附录 + 正文「源码级机制链」两节，覆盖了 `ppx_py/` 全部 27 个文件的全部类/函数/方法。无遗漏符号。
+> **覆盖率**：以上附录 + 正文「源码级机制链」两节，覆盖了 `ppx_py/` 全部源码文件的全部类/函数/方法。无遗漏符号。
 
 ---
 
