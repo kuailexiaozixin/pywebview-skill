@@ -6,9 +6,9 @@
 
 ## 一、能力定位：这是什么、与 pywebview 的关系
 
-浏览器扩展（Browser extension）是能被 WebView2 加载的 **Microsoft Edge 扩展**——一段打包好的小应用，用 WebExtension manifest 声明，可注入脚本、改页面、拦请求。它和 [ZZZ 对照解读](../examples/解读/09-zzz.md) 里的「油猴脚本（GM API）」是**两条不同的扩展路线**：
+浏览器扩展（Browser extension）是能被 WebView2 加载的 **Microsoft Edge 扩展**——一段打包好的小应用，用 WebExtension manifest 声明，可注入脚本、改页面、拦请求。它和「油猴脚本（GM API）」这类页内注入扩展是**两条不同的扩展路线**：
 
-| 维度 | 原生浏览器扩展（本文） | 油猴脚本（ZZZ 自研） |
+| 维度 | 原生浏览器扩展（本文） | 油猴脚本（页内注入） |
 |---|---|---|
 | 加载方 | WebView2 引擎原生（`Profile.AddBrowserExtensionAsync`） | 应用自己注入 JS（`AddScriptToExecuteOnDocumentCreated` 等价） |
 | 能力来源 | Edge 扩展生态、manifest 权限 | GM API 子集 + 宿主桥 |
@@ -135,7 +135,7 @@ o.are_browser_extensions_enabled = True    # o.AreBrowserExtensionsEnabled 仍 F
 
 - **走 winui3 后端**（`webview.start(gui='winui3')`，Windows 可用）：在 `winui3.py` 的 `env_options` 上按上面的正确写法设 `AreBrowserExtensionsEnabled=True`，再在 `CoreWebView2InitializationCompleted` 之后 `webview.Profile.AddBrowserExtensionAsync(folder)`——这是在本技能栈内打通原生扩展的可行路径（需改 pywebview 源码或 monkey-patch 其平台模块）。
 - **走 edgechromium 后端**：无 options 入口，需用 `CoreWebView2CreationProperties` 之外的方式重建环境，或改走 winui3。
-- **不改源码的替代**：按 [ZZZ 对照解读](../examples/解读/09-zzz.md) 的油猴脚本路线，用 `evaluate_js` / `AddScriptToExecuteOnDocumentCreated` 等价手段注入自定义 JS，实现"改页面/拦请求/注入脚本"等扩展常见诉求——本机已实测可行，不需碰环境开关。
+- **不改源码的替代**：用 `evaluate_js` / `AddScriptToExecuteOnDocumentCreated` 等价手段注入自定义 JS（油猴脚本路线），实现"改页面/拦请求/注入脚本"等扩展常见诉求——本机已实测可行，不需碰环境开关。
 
 ## 六、什么时候用哪条路（决策要点）
 

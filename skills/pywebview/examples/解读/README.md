@@ -4,9 +4,7 @@
 
 ## 第一部分：总索引与学习路径
 
-本目录收录 9 个条目（7 个 pywebview 应用/框架 + 1 个驱动/验证**运行中**窗口的 AI 工具 [pywebview-mcp](../pywebview-mcp/) + 1 个**跨栈对照案例** [ZZZ](../ZZZ/)），覆盖 pywebview 从入门到高级的全部功能面。除 [PPX](../PPX/) 为**手工策展摘录**（其上游仓库内嵌恶意 dropper，仅取干净的 `ppx_py` 框架包、**不随** `../scripts/sync_upstream.py` 同步）外，其余均为上游完整快照（可 `../scripts/sync_upstream.py` 同步更新），保持应用可运行状态。
-
-> **关于第 9 条**：[ZZZ](../ZZZ/) 是 .NET Framework 4.8 + WPF + WebView2 的成品浏览器，**非 pywebview 应用、无 Python 依赖**，仅作「系统 WebView2 另一条实现路线」的机制对照（独立仓库 tarball 快照，经 `sync_upstream.py` 同步；MIT 授权）。它不进入下方按 pywebview 功能面组织的共性索引，单列于 [09-zzz.md](09-zzz.md)。
+本目录收录 8 个条目（7 个 pywebview 应用/框架 + 1 个驱动/验证**运行中**窗口的 AI 工具 [pywebview-mcp](../pywebview-mcp/)），覆盖 pywebview 从入门到高级的全部功能面。除 [PPX](../PPX/) 为**手工策展摘录**（其上游仓库内嵌恶意 dropper，仅取干净的 `ppx_py` 框架包、**不随** `../scripts/sync_upstream.py` 同步）外，其余均为上游完整快照（可 `../scripts/sync_upstream.py` 同步更新），保持应用可运行状态。
 
 ## 示例总览与逐篇解读
 
@@ -20,7 +18,6 @@
 6. **[littodoo](06-littodoo.md)** — 无边框置顶 widget + JSON 消息桥 + C# 原生 helper 扩展（pin/拖拖/外观）｜项目 [README](../littodoo/README.md)
 7. **[PPX](07-ppx.md)** — 手工策展：把 pywebview 包成三平台客户端生成框架；单 RPC 门 + 命名空间注册 + async 适配 + OS 锁单实例（含上游 dropper 安全说明）
 8. **[pywebview-mcp](08-pywebview-mcp.md)** — 唯一非应用条目：零改源码注入，从外部驱动/截图运行中窗口（HTTP 桥 + 渲染器 CDP 双通道）｜项目 [README](../pywebview-mcp/README.md)
-9. **[ZZZ](09-zzz.md)** — **跨栈对照案例（非 pywebview）**：.NET + WebView2 的网络请求统一拦截（广告/隐私/头注入）、油猴脚本运行时+授权门控、逐段翻译、多标签/工作区/分屏、隐私标签｜项目 [README](../ZZZ/README.md)
 
 > 快速选型：想看**最小可运行**读第 1 篇；想看**长任务 + 推送**读第 2 篇；**多窗口/托盘**读第 3 篇；**生产级线程安全与原生逃逸**读第 4 篇；**纯壳 + 后端分离**读第 5 篇；**widget + 原生扩展**读第 6 篇；**框架化/桥设计**读第 7 篇；**运行时验证工具**读第 8 篇；**WebView2 原生能力边界与原生外壳对照**读第 9 篇。
 

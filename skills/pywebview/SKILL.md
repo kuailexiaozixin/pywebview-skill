@@ -37,7 +37,7 @@ license: MIT
 本技能的代码目录（`pywebview/`、`examples/*/`）与两份官方文档（`docs/Microsoft Edge WebView2 Runtime`、`pywebview/docs`，后者随 pywebview-core 快照同步）是**上游快照**，通过 manifest 驱动的同步机制跟踪更新：
 
 ```
-manifest.json（逐 source 登记 + per-source exclude 规则；PPX 手工策展不登记、不随 sync；webview2-docs 为 monorepo 子树源走三段式逐 blob 同步，ZZZ 为独立仓库走常规 tarball 同步）
+manifest.json（逐 source 登记 + per-source exclude 规则；PPX 手工策展不登记、不随 sync；webview2-docs 为 monorepo 子树源走三段式逐 blob 同步）
     ↓
 scripts/sync_upstream.py（检测远端 HEAD vs pinned_sha → 下载 tarball / 子树逐 blob → 排除 → 原子替换 → 更新 manifest）
     ↓
@@ -72,7 +72,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 0. 官方入门三件套：[pywebview 概览](pywebview/docs/README.md)（用系统引擎、设计取向）→ [Usage 最小用法](pywebview/docs/guide/usage.md)（create_window/多窗口/事件/js_api 起步）→ [API 参考](pywebview/docs/api/README.md)（每个方法的参数/返回值/异常签名）；按阶段定位到具体某一篇见 [官方文档工作流导航](references/00-official-docs-map.md)
 1. 先翻 `CODEMAP.md` §7.1（上游 mini 示例的路由表）找对应功能面的脚本
-2. 再看 [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) 的"按功能面索引"找完整项目中的落地方式；要对某个项目做**机制级深度解读**（架构/设计思想/源码符号/可借鉴实践/局限批判），读 `examples/解读/` 下对应一篇（每个条目各一篇，含末尾的跨栈对照案例 ZZZ，见 [解读总索引](examples/解读/README.md)）
+2. 再看 [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) 的"按功能面索引"找完整项目中的落地方式；要对某个项目做**机制级深度解读**（架构/设计思想/源码符号/可借鉴实践/局限批判），读 `examples/解读/` 下对应一篇（每个条目各一篇，见 [解读总索引](examples/解读/README.md)）
 3. 窗口形态 / 首帧遮罩查 [03 DOM 与样式](references/03-dom-and-styling.md)；托盘 / 任务栏 / 全局热键 / 单实例查 [04 原生交互](references/04-native-interaction.md)；高频投递与求值纪律查 [02 JS↔Python 桥接](references/02-js-python-bridge.md)；WebView2 原生浏览器扩展（AreBrowserExtensionsEnabled / AddBrowserExtensionAsync，pywebview 未封装、winui3 后端有 options 接入点可打通）查 [08 WebView2 浏览器扩展](references/08-webview2-browser-extensions.md)
 
 **排异常时**（"为什么 X 行为不对"）：
@@ -87,8 +87,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 1. [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) §架构设计原则（7 条）——前后端分离 / 模块依赖方向 / 层次化设计
 2. [共性模式](examples/解读/README.md#第二部分共性模式与横切主题) §线程模型 + §桥接通信 4 种模式
 3. `CODEMAP.md` §1 模块地图 + §3 不变式
-4. 想知道"pywebview 之下的 WebView2 原生层能做什么 / 桥接与安全面的裸形态"，读 [ZZZ 对照解读](examples/解读/09-zzz.md)（跨栈对照、非 pywebview 示例，仅作机制参照、勿复用代码）
-5. **权威一手依据**：WebView2 底层机制（进程/线程/安全/分发/UDF/版本）以 [WebView2 官方文档](docs/Microsoft%20Edge%20WebView2%20Runtime/index.md) 为准，pywebview 自身用法以 [pywebview 官方文档](pywebview/docs/README.md) 为准；本技能自研的 `references/`、`examples/解读/` 只记官方未覆盖的实测与源码级增量，不重复官方内容（逐篇定位见「写应用前」的官方文档导航入口）
+4. **权威一手依据**：WebView2 底层机制（进程/线程/安全/分发/UDF/版本）以 [WebView2 官方文档](docs/Microsoft%20Edge%20WebView2%20Runtime/index.md) 为准，pywebview 自身用法以 [pywebview 官方文档](pywebview/docs/README.md) 为准；本技能自研的 `references/`、`examples/解读/` 只记官方未覆盖的实测与源码级增量，不重复官方内容（逐篇定位见「写应用前」的官方文档导航入口）
 
 **打包部署时**：
 
@@ -102,7 +101,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 ## 使用工作流 SOP
 
-> 借鉴本技能 [examples/](examples/) 下的各个条目（应用/框架 + pywebview-mcp 验证工具 + ZZZ 跨栈对照案例）与上游源码机制（[CODEMAP.md](CODEMAP.md)）。每阶段标「看哪个示例/文件」作出处；**判据不满足就停在本步解决，不进下一步**。
+> 借鉴本技能 [examples/](examples/) 下的各个条目（应用/框架 + pywebview-mcp 验证工具）与上游源码机制（[CODEMAP.md](CODEMAP.md)）。每阶段标「看哪个示例/文件」作出处；**判据不满足就停在本步解决，不进下一步**。
 
 ### 阶段 0 · 需求分析（先定「要什么」，驱动后续所有选择）
 

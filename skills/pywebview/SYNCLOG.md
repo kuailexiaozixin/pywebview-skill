@@ -34,5 +34,3 @@
 | 2026-12-20 | median-browser | release-exe | v1.4.0 | 494 KB |
 | 2026-12-20 | autorewarder | tarball | c7d1bb82109c | 81 文件 |
 | 2026-12-20 | median-browser | subtree/tree-api | 548264cf1123 | 24 文件 |
-| 2026-12-20 | ZZZ | tarball | e0b6ef736f36 | 90 文件 |
-| 2026-12-20 | ZZZ | release-exe | v2.3.3 | 3 架构 |

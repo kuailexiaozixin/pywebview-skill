@@ -285,7 +285,7 @@ def _sync_release_assets(src: dict, rel: dict, local_dir: Path, *, check_only: b
     assets = {a["name"]: a for a in latest.get("assets", [])}
     # ② SHA256SUMS asset：解析 filename -> sha256
     sum_name = rel.get("checksum_asset", "SHA256SUMS.txt")
-    # asset 名可能带版本前缀（如 ZZZ-v2.3.3-SHA256SUMS.txt），按后缀匹配更稳
+    # asset 名可能带版本前缀（如 App-v1.2.3-SHA256SUMS.txt），按后缀匹配更稳
     sum_asset = assets.get(sum_name) or next(
         (a for n, a in assets.items() if n.endswith(sum_name)), None)
     if not sum_asset:
@@ -303,9 +303,9 @@ def _sync_release_assets(src: dict, rel: dict, local_dir: Path, *, check_only: b
         print(f"  [{sid}] {sum_name} 下载/解析失败: {type(e).__name__}")
         return "failed"
     # ③ 逐架构：算文件名、取 URL、校验本地、下载落盘
-    fmt = rel.get("exe_name_format", "ZZZ-v{version}-win-{arch}.exe")
+    fmt = rel.get("exe_name_format", "{name}-v{version}-win-{arch}.exe")
     arches = rel.get("architectures", ["x64", "x86", "arm64"])
-    names = [fmt.format(version=version, arch=a) for a in arches]
+    names = [fmt.format(name=src["id"], version=version, arch=a) for a in arches]
     already = all((local_dir / n).is_file()
                   and hashlib.sha256((local_dir / n).read_bytes()).hexdigest() == sums.get(n, "")
                   for n in names if n in sums)

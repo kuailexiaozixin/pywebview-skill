@@ -123,13 +123,6 @@
       ],
       "_note": "Playwright 式 MCP 服务器（驱动/截图运行中窗口的外部验证工具，非 pywebview 使用示例）：保留 launch/CDP/桥 三件套 + tests + 自带 skills/ 文档 + examples/；剔除 VCS 与生成 lockfile"
     },
-    "ZZZ": {
-      "mandatory": [
-        ".gitignore",
-        ".github/"
-      ],
-      "_note": "跨栈对照案例（.NET Framework 4.8 + WPF + WebView2，非 pywebview 应用）：独立仓库常规 tarball 同步；保留 C# 源码/文档/构建脚本（供源码级解读），剔除 VCS 与 CI 元文件"
-    },
     "webview2-docs": {
       "media": [
         "*.png",
@@ -209,29 +202,6 @@
       "pinned_sha": "0da11a2671da04c4b48e1d8c2c87d6344b63d893",
       "last_synced": "2026-11-29",
       "snapshot_sha256": "a460bd0fb3a1a7c6de940871a7907664c7572abc457c0f1d212d6271f67f55f7"
-    },
-    {
-      "id": "ZZZ",
-      "local_dir": "examples/ZZZ",
-      "repo": "zengjiangy/ZZZ",
-      "ref": "main",
-      "pinned_sha": "e0b6ef736f368099cd8fb15ae64225f0ada89e33",
-      "last_synced": "2026-12-20",
-      "snapshot_sha256": "782c490cc21fd0f80e22c0ab70a394150b48cb64f9327f9410830e2a698da658",
-      "release": {
-        "mode": "release-assets",
-        "tag_prefix": "v",
-        "checksum_asset": "SHA256SUMS.txt",
-        "exe_glob": "ZZZ-v*-win-*.exe",
-        "exe_name_format": "ZZZ-v{version}-win-{arch}.exe",
-        "architectures": [
-          "x64"
-        ],
-        "readme": "README.md",
-        "release_version": "2.3.3",
-        "release_sha256": "ZZZ-v2.3.3-win-x64.exe:43c1974b2cdb89f48e33a65e027df248364a5d9712ca39310ab0e7cefff5db17"
-      },
-      "_note": "跨栈对照案例：非 pywebview 应用、无 Python 依赖；.NET Framework 4.8 + WPF + WebView2 实现，仅作 WebView2 能力边界与原生外壳对照，勿复用代码。独立仓库走常规 tarball 同步；release 块用 release-assets 模式：从最新 release 的 tag 取版本、SHA256SUMS.txt asset 取各架构 EXE 的 SHA256，下载校验后落盘。"
     },
     {
       "id": "webview2-docs",
