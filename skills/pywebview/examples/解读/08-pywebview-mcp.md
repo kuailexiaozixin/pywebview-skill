@@ -68,8 +68,9 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 **通道 B：截图走底层渲染器的 CDP**（`cdp.py` + `cdp_env.py`）
 - `capture_screenshot`：`httpx.get("http://127.0.0.1:{cdp_port}/json")` 找 page target → websocket 连上 → 发 `Page.captureScreenshot`。
+- **实测坑（2026-12-21）**：源码把 host 写死为 `127.0.0.1`，但本机 WebView2 159 实测 `127.0.0.1:<端口>/json` 返回 404、`localhost:<端口>` 与 `[::1]:<端口>` 才返回 200（端点绑定 IPv6/localhost）；写死 IPv4 会在这种配置下让截图通道拿到错误页再 `.json()` 崩溃。借鉴时应让 host 可配置或优先 `localhost`/`ws://`，别写死 127.0.0.1。
 - **CDP 不是 pywebview 自有协议**，是底层渲染器（WebView2/Qt Chromium）的原生 CDP；pywebview 只通过 `REMOTE_DEBUGGING_PORT` 设置把 `--remote-debugging-port` 透传给渲染器。
-- **仅 edgechromium/qt 有 CDP 口**，macOS Cocoa / Linux GTK 无截图能力。
+- **仅 edgechromium/qt 有 CDP 口**，macOS Cocoa / Linux GTK 无截图能力。精度补充：Windows 上实际后端是 `edgechromium.py` 的 `WinFormsEdgeChrome`，它继承 `webview2core.py` 的 `WebView2Core`，`--remote-debugging-port` 的构建逻辑在基类 `webview2core.py:_build_browser_args`（读取 `webview.settings['REMOTE_DEBUGGING_PORT']`）——所以"edgechromium 有 CDP"是结果正确，实现在 webview2core 基类。
 - `cdp_env.ensure_webview2_cdp_flags()`：设 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 追加 `--remote-allow-origins=*`——**WebView2 默认拒绝 CDP WebSocket 客户端（403）**，必须在环境创建前设这个 flag。这是截图能工作的关键前提。
 
 **通道选择判据**：要"看"（截图）走 CDP 且仅 Win/WebView2/Qt；要"操作/读 DOM/调 API"走 evaluate_js，全平台。README 也点明"Prefer call_api() when js_api exists"——有 js_api 时优先调它而非模拟点击。
@@ -130,7 +131,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 - **eval_python 是巨大风险面**：在 app 进程 eval 任意代码，仅适合本地调试，绝不能暴露到不受信网络。
 - **截图平台受限**：CDP 截图仅 edgechromium/qt，macOS/Linux 用户拿不到截图——README 已诚实标注，但功能不完整。
-- **依赖 WebView2 CDP flag**：`--remote-allow-origins=*` 放宽了 CDP 的访问来源，有安全权衡；且必须在环境创建前设，时机错了截图全失败。
+- **依赖 WebView2 CDP flag（为何必须，实测厘清）**：`cdp.py` 用 `websocket.create_connection(..., header=['Origin: http://127.0.0.1'])` **主动带 Origin**，而 Python `websocket-client` 即使不传 header 也**自动补 Origin**——实测未设 `--remote-allow-origins=*` 时，带 Origin 与不带 Origin 的握手**都 403**（body：`Rejected an incoming WebSocket connection from the ... origin`）。所以本例必须先 `ensure_webview2_cdp_flags` 放行、再带 Origin 握手，这是一套自洽方案（放行后带任何 Origin 或不带都 OK）。**另一套方案**是不带 Origin（Node 原生 WebSocket / Playwright 框架自动处理，或 `websocket-client` 用 `suppress_origin=True`），此时无需放行 flag、安全性更高——见 browser-automation 的 governance 纪律。两套互斥，按客户端库是否自动补 Origin 选用，本例选前者是因为它主动带 Origin。
 - **外部工具、不随技能分发**：本例是"按需拉起"的工具（`uvx --from git+...`），不在技能运行时路径上——它的 SKILL 在 `skills/pywebview-mcp/SKILL.md` 单独分发。
 - **注入机制版本敏感**：monkey-patch `webview.start` 依赖 pywebview 内部实现，pywebview 升级可能破坏——上游锁定 `pywebview>=6.0`。
 
