@@ -131,7 +131,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 - **eval_python 是巨大风险面**：在 app 进程 eval 任意代码，仅适合本地调试，绝不能暴露到不受信网络。
 - **截图平台受限**：CDP 截图仅 edgechromium/qt，macOS/Linux 用户拿不到截图——README 已诚实标注，但功能不完整。
-- **依赖 WebView2 CDP flag（为何必须）**：`cdp.py` 用 `websocket.create_connection(..., header=['Origin: http://127.0.0.1'])` **主动带 Origin**，而 Python `websocket-client` 即使不传 header 也**自动补 Origin**——未设 `--remote-allow-origins=*` 时，带 Origin 与不带 Origin 的握手**都 403**（body：`Rejected an incoming WebSocket connection from the ... origin`）。所以本例必须先 `ensure_webview2_cdp_flags` 放行、再带 Origin 握手，这是一套自洽方案（放行后带任何 Origin 或不带都 OK）。**另一套方案**是不带 Origin（Node 原生 WebSocket / Playwright 框架自动处理，或 `websocket-client` 用 `suppress_origin=True`），此时无需放行 flag、安全性更高——见 browser-automation 的 governance 纪律。两套互斥，按客户端库是否自动补 Origin 选用，本例选前者是因为它主动带 Origin。
+- **依赖 WebView2 CDP flag（为何必须）**：`cdp.py` 用 `websocket.create_connection(..., header=['Origin: http://127.0.0.1'])` **主动带 Origin**，而 Python `websocket-client` 即使不传 header 也**自动补 Origin**——未设 `--remote-allow-origins=*` 时，带 Origin 与不带 Origin 的握手**都 403**（body：`Rejected an incoming WebSocket connection from the ... origin`）。所以本例必须先 `ensure_webview2_cdp_flags` 放行、再带 Origin 握手，这是一套自洽方案（放行后带任何 Origin 或不带都 OK）。**另一套方案**是不带 Origin（Node 原生 WebSocket / Playwright 框架自动处理，或 `websocket-client` 用 `suppress_origin=True`），此时无需放行 flag、安全性更高——该方案的通行 CDP 纪律是「客户端握手不带 Origin，宿主即无需放行 flag」。两套互斥，按客户端库是否自动补 Origin 选用，本例选前者是因为它主动带 Origin。
 - **外部工具、不随技能分发**：本例是"按需拉起"的工具（`uvx --from git+...`），不在技能运行时路径上——它的 SKILL 在 `skills/pywebview-mcp/SKILL.md` 单独分发。
 - **注入机制版本敏感**：monkey-patch `webview.start` 依赖 pywebview 内部实现，pywebview 升级可能破坏——上游锁定 `pywebview>=6.0`。
 

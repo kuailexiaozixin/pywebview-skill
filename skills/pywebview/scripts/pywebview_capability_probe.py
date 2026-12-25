@@ -235,6 +235,27 @@ def verify(window: webview.Window):
         check("T1.回调内 evaluate_js 计时 <500ms",
               seconds is not None and seconds < 0.5, f"probe={probe}")
 
+        # ---------- T2: 跨线程 evaluate_js（CDP/驱动线程亲和的对照探针） ----------
+        # 从非 UI 线程调用 evaluate_js，记录成功与否——这是「驱动侧线程亲和」在
+        # pywebview 本体的对应能力：若连 pywebview 自身都不允许跨线程，外部 driver
+        # 更须单 worker 串行。只记读数、不假定结论，便于对照 CDP 驱动的行为。
+        cross = {}
+
+        def _cross_thread():
+            try:
+                cross['v'] = window.evaluate_js('1+1')
+                cross['ok'] = True
+            except Exception as e:
+                cross['ok'] = False
+                cross['err'] = str(e).splitlines()[0][:80]
+
+        t = threading.Thread(target=_cross_thread, daemon=True)
+        t.start()
+        t.join(timeout=5)
+        check("T2.跨线程 evaluate_js 有确定结果",
+              cross.get('ok') or bool(cross.get('err')),
+              f"result={cross.get('v', cross.get('err', 'timeout'))}")
+
         # ---------- E1: 事件名清单（核实 on_* 前缀是否已采用） ----------
         ev_names = sorted(n for n in dir(window.events) if not n.startswith('_'))
         check("E1.事件名为无 on_ 前缀（6.2.1）",

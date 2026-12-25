@@ -349,3 +349,49 @@ def wndproc(hwnd, msg, wp, lp):
 4. **键盘焦点在 WebView 与原生控件间切换**：Tab 焦点序列、快捷键冒泡规则按引擎而异，混合「原生控件 + 内嵌 WebView」界面要实测焦点往返与 Esc 关闭行为。
 
 > 判据：把应用当「原生壳 + Web 内容」两套交互系统分别测；默认浏览器里天经地义的快捷键 / 读屏 / 截图，进了 WebView 都要重新验证。
+
+---
+
+## 进程内 CDP 调用配方（`CallDevToolsProtocolMethodAsync`，不暴露端口）
+
+> **适用场景**：要在本进程内补一个 WebView2 尚未封装的能力（页面内查找、MHTML 快照、注入 CSS 等），又不想开 `--remote-debugging-port` 增加外部接管面。官方把此路定位为 CDP 三种用法之首（[官方 CDP 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)，辨析见 [pywebview-mcp 解读](../examples/解读/08-pywebview-mcp.md)——该案例走的是③外接端口，本文补①进程内调用的实操细节）。**仅 WebView2 系可用**（WebKit/GTK 后端无此 API）。
+
+edgechromium 后端下拿到 `CoreWebView2` 对象后即可调用，但有三个官方文档不展开、实测必踩的约束：
+
+1. **CoreWebView2 只允许 UI 线程访问**。pywebview 的 js_api 回调跑在后台线程，直接调用会异常；须用 WinForms 的 `Invoke` 把调用体投递到 UI 线程，并用 **holder dict** 把异步任务句柄带回调用线程：
+
+```python
+def _ui_invoke(window, fn) -> None:
+    """把回调投递到 WinForms UI 线程执行（CoreWebView2 仅允许 UI 线程访问）。"""
+    from System import Func, Type
+    window.native.Invoke(Func[Type](fn))
+
+def find_in_page(core, window, query: str) -> bool:
+    holder = {}
+    method, params = "FindInPage.findNext", {"query": query}
+
+    def ui() -> None:
+        try:
+            import json as _j
+            # 注意：参数是 JSON 字符串，不是 dict —— 直接传 dict 会抛类型不匹配
+            holder["task"] = core.CallDevToolsProtocolMethodAsync(method, _j.dumps(params))
+        except Exception:
+            pass
+
+    _ui_invoke(window, ui)                     # 调用体投递到 UI 线程
+    task = holder.get("task")                  # 结果经 holder 跨线程带回
+    if task is None:
+        return False
+    try:
+        if not task.Wait(5000) or task.IsFaulted:    # Wait 设超时，IsFaulted 判失败
+            return False
+        json.loads(str(task.Result))           # task.Result 是 JSON 字符串，须再解析
+        return True
+    except Exception:
+        return False
+```
+
+2. **取 `core` 的稳定通道**：`core = window.native.browser.webview.CoreWebView2`（须在 `CoreWebView2InitializationCompleted` 之后）。窗口内新增的第二个 WebView（如分屏窗格）是独立的 `WebView2` 控件，有自己的 `CoreWebView2`——同一方法要在它自己的 `CoreWebView2` 上再调一次，不会自动继承主窗格的调用。
+3. **错误处理**：`task.Wait(ms)` 超时返回 `False`、`task.IsFaulted` 表失败，`str(task.Result)` 是 JSON 字符串须再 `json.loads`；UI 线程投递体内部要包 `try/except`，否则异常在 UI 线程上直接带崩主循环。
+
+> 与③外接端口的取舍：自动化、截图、外部工具接管必须走③（跨进程）；本进程补能力优先走①（无端口暴露面）。两者用的 CDP 方法名相同，但①没有事件订阅通道（`CallDevToolsProtocolMethodAsync` 只发命令），要收事件（如对话框弹出）仍得走③或 WebView2 的对应原生事件。

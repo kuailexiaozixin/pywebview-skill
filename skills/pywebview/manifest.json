@@ -1,4 +1,4 @@
-{
+﻿{
   "_comment": "pywebview 技能上游锁定清单。pywebview/、pywebview-react-boilerplate/ 与 examples/ 下各子目录为上游快照（禁止手改），scripts/sync_upstream.py 依据本文件检测并整体替换；exclude 列表在同步替换前剔除无用文件，不影响 pywebview 运行功能代码。SKILL.md / references/ 为自研编排文件，绝不随上游替换。例外：examples/PPX/ 为手工策展摘录（上游 pangao1990/PPX 内嵌恶意 dropper，仅取干净 ppx_py 框架包），不在此清单登记、不随 sync_upstream.py 同步。",
   "exclude": {
     "pywebview-core": {
@@ -172,9 +172,9 @@
       "local_dir": "examples/AutoRewarder",
       "repo": "safarsin/AutoRewarder",
       "ref": "main",
-      "pinned_sha": "c7d1bb82109cbcf19b76c56cee811e290f204227",
-      "last_synced": "2026-12-20",
-      "snapshot_sha256": "b00582a2a3aacd54ad247482f3840da0e15a4d31e724565a2b210a3d30d0a4cc"
+      "pinned_sha": "93951f27ba7f1d332ddb7558d6a444e57b3e3557",
+      "last_synced": "2026-12-23",
+      "snapshot_sha256": "b701a4b2e5fddf054f48ed17d6f6ce66f5de59b5907cf29f74645ccbc084004c"
     },
     {
       "id": "KLinePlayground",

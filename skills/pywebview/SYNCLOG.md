@@ -28,3 +28,4 @@
 | 2026-12-20 | pywebview-core | tarball | 3b5606715bb3 | 256 文件 |
 | 2026-12-20 | stellarhub | tarball | 539ff2ef459c | 843 文件 |
 | 2026-12-20 | autorewarder | tarball | c7d1bb82109c | 81 文件 |
+| 2026-12-23 | autorewarder | tarball | 93951f27ba7f | 81 文件 |

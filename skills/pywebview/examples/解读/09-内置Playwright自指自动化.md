@@ -1,6 +1,6 @@
 # 内置 Playwright 自指自动化宿主（Playwright 套 pywebview 壳 + 打包分发）
 
-> 本篇是解读文档集里**唯一跨三技能（pywebview / browser-automation / pyinstaller）的深度专题**，回答一个定向问题：把 Playwright 套进 pywebview 壳、用 PyInstaller + Inno Setup 打包后，应用内置的 Playwright 能否自动化宿主自身？结论：**能**。通道是 CDP（不是 WebView2 COM），因此不受 STA 线程约束；关键约束是宿主须显式开 CDP 端口、Playwright 走 `ws://` 端点且不需要浏览器二进制。
+> 本篇是解读文档集里**深度专题**，回答一个定向问题：把 Playwright 套进 pywebview 壳、用 PyInstaller + Inno Setup 打包后，应用内置的 Playwright 能否自动化宿主自身？结论：**能**。通道是 CDP（不是 WebView2 COM），因此不受 STA 线程约束；关键约束是宿主须显式开 CDP 端口、Playwright 走 `ws://` 端点且不需要浏览器二进制。
 > 源码级依据：pywebview `webview/settings.py`（`REMOTE_DEBUGGING_PORT` 默认 None）、`webview/platforms/webview2core.py:77-78`（`_build_browser_args` 透传 `--remote-debugging-port=`）、`webview/platforms/qt.py:1220-1223`；WebView2 官方 `docs/Microsoft Edge WebView2 Runtime/concepts/threading-model.md`（COM/STA 约束）、`how-to/playwright.md`。
 
 ## 一、问题拆解：三个必须分开的物理问题
@@ -48,7 +48,7 @@ CDP WebSocket 握手带 `Origin` 会被 WebView2 校验并返回 403（body：`R
 
 `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 uv pip install playwright` 装包（确认无浏览器二进制）后，直接 `connect_over_cdp('ws://localhost:9222/...')` 成功（title 可读、注入读回 SELF-OK、截图 3.7MB）。**结论**：`connect_over_cdp` 只需 Playwright Python 包 + 自带 node driver（`playwright/driver/package/`），**不需要 chromium/firefox/webkit 二进制**。
 
-PyInstaller onedir spec 要点（对齐 pyinstaller 技能"onedir 为默认、唯一交付物是 Inno Setup 安装包"）：
+PyInstaller onedir spec 要点（打包默认 onedir、最终交付物为 Inno Setup 安装包）：
 
 ```python
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
@@ -81,3 +81,4 @@ excludes = ['webview.platforms.qt', 'webview.platforms.gtk', 'webview.platforms.
 - 开 CDP 端口等于本机开调试入口；自指场景绑 localhost、用方案 A、端口只本机可达，不在公网/多用户环境暴露。
 - `webview.settings` 只在 start 前有效；端点/页面 id 运行时现读不写死。
 - Playwright driver 与 Python 包须同版本（`collect_data_files('playwright')` 保证）。
+- **sync API 的线程亲和是硬约束**：`sync_playwright()` 的 greenlet 绑定创建线程，同一 engine/连接跨线程调用会报 `Cannot switch to a different thread`；每线程各起一个 browser 又会在并发时资源争抢、launch 超时。自指/并发场景的正解是**单一专用 worker 线程持有唯一 engine，所有调用派发到该线程排队执行**（调用方并发进入、内部串行）——不要每线程各起 browser，也不要跨线程复用同一 engine。若走 async API 则无此约束，但需事件循环支持。

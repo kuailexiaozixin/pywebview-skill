@@ -51,3 +51,4 @@
 `scripts/pywebview_capability_probe.py`：仅依赖 `webview`（测试页用标准库 `http.server`），真实开窗验证 DOM API、drag-region、`load_css`、`window.state` 双向同步与变更订阅，并新增回调内求值计时、HWND/DPI、min_size 与 Region 读回断言；退出码 0 当且仅当全过。用于升级 pywebview 或更换运行环境后的能力核验，不是日常交付必跑门禁。
 
 - **坑（实测 6.2.1）**：脚本用 `webview.start(private_mode=True)`，pywebview 会在**当前工作目录**误建字面量目录 `%SystemDrive%/ProgramData/Microsoft/Windows/Caches`（环境变量未展开，库行为非本脚本 bug；直接 `start(private_mode=True)` 即可复现）。脚本已内置 `_cleanup_private_mode_dir()` 在结束时删除该空目录树——仅当整棵树无任何文件时才删，避免误删用户数据。自写脚本若也用 `private_mode=True`，应同样在运行后清理，或改用非 private 模式。
+- **静默宿主与退出的实测边界（6.2.1 + WebView2）**：① 两个进程共用同一 WebView2 用户数据目录（如同一 `LOCALAPPDATA` 下的 `.../webview2`）时，`CreateCoreWebView2ControllerAsync` 报 `0x8007139F`；本机在复用默认数据目录的条件下试过 `minimized=True` 与 `hidden=True` 均复现该错，改用独立数据目录后 `hidden=True` 正常——故遇 `0x8007139F` 应**优先排查数据目录锁**，不可直接归因于 `minimized` 参数；② `private_mode=True` 在本机关闭窗口时曾弹出 .NET `PythonException: 1`（批量删除用户数据目录失败），改用 `private_mode=False` 后消失，需干净退出时可据此切换。

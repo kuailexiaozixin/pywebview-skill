@@ -11,7 +11,7 @@
 
 ## 打包入口与时序
 
-用冻结感知入口（pyinstaller 技能的通用模板 `templates/generic-desktop/src/main.py.tmpl`，MODE 三态 + `sys.frozen` 分叉；本技能 `templates/project-blueprints/src/main.py.tmpl` 是源码运行版、无冻结分叉）：资源目录指向 `sys._MEIPASS`（只读），可写数据默认放 `sys.executable` 同级（EXE 旁）——安装位置由用户自定义、默认可写，程序数据一体、可整体搬移；仅当用户把程序装进只读目录时才改用 `%APPDATA%`。时序：先启动 Web 服务、绑定 `127.0.0.1`、等 HTTP 就绪再开窗；uvicorn `reload=False`；打包默认 `debug=False`（除非明确要 DevTools）。真实项目的 spec 与入口见 `examples/` 下 StellarHub/KLine 等。
+用冻结感知入口（通用冻结模板 MODE 三态 + `sys.frozen` 分叉；本技能 `templates/project-blueprints/src/main.py.tmpl` 是源码运行版、无冻结分叉）：资源目录指向 `sys._MEIPASS`（只读），可写数据默认放 `sys.executable` 同级（EXE 旁）——安装位置由用户自定义、默认可写，程序数据一体、可整体搬移；仅当用户把程序装进只读目录时才改用 `%APPDATA%`。时序：先启动 Web 服务、绑定 `127.0.0.1`、等 HTTP 就绪再开窗；uvicorn `reload=False`；打包默认 `debug=False`（除非明确要 DevTools）。真实项目的 spec 与入口见 `examples/` 下 StellarHub/KLine 等。
 
 ## pywebview hooks 与平台后端 hidden-import
 
@@ -163,9 +163,9 @@ a = Analysis(['src/main.py'],
 
 **⑤ build.ps1 的两个工程陷阱**：其 `Run` 函数（`:34` 起）用 `Start-Process -RedirectStandardOutput/-RedirectStandardError` 把每步输出写文件，**刻意不走管道**——注释写明"测试故意留下的 ping 子进程会占住管道，构建永远不结束"；且读 `$p.Handle` 才保留退出码（Windows PowerShell 特性）。另一个：先 `unittest discover` 全过才继续（`never package a broken engine`），见该脚本第 2 步。
 
-**⑥ 反杀软误报的 bootloader 验证**：StellarHub 重编译 PyInstaller bootloader 后，用 `check_bootloader.py` 下载官方 wheel 比 SHA256 证明编译没被静默回退——完整手法见 [PyInstaller 故障排除](../../pyinstaller/references/07-troubleshooting.md) 的「编译完必须验证」节。
+**⑥ 反杀软误报的 bootloader 验证**：StellarHub 重编译 PyInstaller bootloader 后，用 `check_bootloader.py` 下载官方 wheel 比 SHA256 证明编译没被静默回退——完整手法见 [PyInstaller 官方文档](https://pyinstaller.org/en/stable/FAQ.html) 的 bootloader 重编译与「编译完必须验证」。
 
-> 便携版 marker、自更新协议（`/SELFUPDATE` + `--warm`）、WebView2 官网现拉 vs 随包分发的取舍见 [Inno Setup 安装包](../../pyinstaller/references/09-installer-innosetup.md) 的「进阶机制」节。
+> 便携版 marker、自更新协议（`/SELFUPDATE` + `--warm`）、WebView2 官网现拉 vs 随包分发的取舍参考 [Inno Setup 官方文档](https://jrsoftware.org/en/documentation/isscriptsectionstable.php) 与本技能 examples/StellarHub/packaging 的实战实现。
 
 ## 入口加固：双击用户防"闪退"（真实事故沉淀）
 

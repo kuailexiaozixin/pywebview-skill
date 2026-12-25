@@ -224,3 +224,23 @@ window = webview.create_window('App', url, frameless=True, easy_drag=False)
 5. **实测两条路径**：人为让页面不调用 `__bootDone` 验兜底；正常调用时确认 `api` 被调用且看门狗未触发。本机 6.2.1 两条路径均通过（兜底触发后遮罩收起、正常路径未走兜底）。
 
 > 不要因为「首帧慢」就改用 `transparent=True` 或去掉遮罩；透明与裁剪是两件事（见上文）。
+
+---
+
+## document-start 注入式 UI 壳（整块 chrome 每页重建）
+
+> **适用场景**：应用的 UI（工具栏/面板/菜单这类壳层 chrome）不由页面自身渲染，而要覆盖**任意导航到的页面**（做浏览器壳、给任意页面加统一控件时）。`evaluate_js` / `window.dom` 都只在"当前这一页"生效——页面一导航，注入的元素全没了。WebView2 的文档起始钩子把注入提升到"每次导航自动重跑"。
+> pywebview 6.2.1 **未封装**此 API（`load_css` 只注入样式且无此语义）；须在 `CoreWebView2InitializationCompleted` 之后经 `window.native` 直调：
+
+```python
+core = window.native.browser.webview.CoreWebView2
+core.AddScriptToExecuteOnDocumentCreatedAsync(shell_js)   # 返回 id；RemoveScriptToExecuteOnDocumentCreatedAsync(id) 可撤销
+```
+
+三个实测要点：
+
+1. **每页重建 ⇒ UI 不得持状态**：钩子在每份文档创建时执行，页面内变量全部归零。壳层 JS 的结构必须是「纯渲染函数 + 状态从宿主现取」：DOM 由 `render(state)` 重建，状态每次经 js_api 拉取（`await pywebview.api.get_state()` 后重建 UI），而不是把状态存页面变量里指望跨页存活。这是它与"应用自己写的页面"（SPA）在架构上的根本差别。
+2. **时机**：必须在首次导航**之前**注册（初始化完成后立刻调），否则第一页错过注入；后注册的页有效、已加载的页不会补注入。
+3. **第二个 WebView 不继承**：分屏/多窗格场景下新 WebView2 控件有自己的 `CoreWebView2`，须在其 `CoreWebView2InitializationCompleted` 里**再注册一次**，主窗格的注入不会自动覆盖它。
+
+> 与 08 篇油猴路线的关系：油猴脚本走同一条 API，目标是"改造别家页面"；本节把整块应用 chrome 作为注入主体，State 模式（SKILL.md 阶段 4）的"高频状态"在此落地为「变更型 js_api 返回新 state → 前端立即重渲染」的现取式同步。安全权衡（跨所有导航复用的风险）见 [WebView2 官方安全文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/security.md)。
