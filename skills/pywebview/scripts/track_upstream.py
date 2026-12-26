@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""pywebview 技能上游漂移检测（三线）。
+"""pywebview 技能上游漂移检测（四线）。
 
 用法:
     python scripts/track_upstream.py            # 报告状态
     python scripts/track_upstream.py --strict   # 任何漂移即 exit 1
 
-三线:
+四线:
   1. 远端最新 SHA vs manifest pinned_sha（信息性；--strict 时失败）
   2. 功能代码存在性锚点（webview/*.py 核心文件在）
   3. manifest 自洽性（pinned_sha 非空、snapshot_sha256 与本地指纹一致）
+  4. 自研文件防覆盖契约（自研资产在位且未落入上游快照目录）
 """
 from __future__ import annotations
 
@@ -155,6 +156,11 @@ def track() -> bool:
                 all_ok = False
         else:
             print(f"  [?] {sid}: no snapshot_sha256 (normal before first sync)")
+
+    print("\n=== Line 4: self-authored file contract ===")
+    from check_self_authored_contract import main as check_self_authored
+    if check_self_authored(["--strict"]) != 0:
+        all_ok = False
 
     print()
     if all_ok:

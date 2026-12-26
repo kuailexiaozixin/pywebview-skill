@@ -207,6 +207,8 @@ Windows pywebview 通常使用 Edge WebView2。项目启动器检查常见安装
 
 **白屏且页面级 CDP 求值时超时的排障增量（本机实测）**：WebView2 159 + pywebview 6.2.1 在部分 Windows 环境下出现「窗口已出但页面全白、页面级 `evaluate`/CDP 全部超时」，排除服务未就绪与 URL 配置后，可在**创建 WebView2 控件之前**设置 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 并加入 `--no-sandbox`（若同时需外接 CDP，再一并带 `--remote-debugging-port=...`），本机该组合下页面渲染与求值恢复正常；故障根因未作断言，仅作为排障选项。边界以官方文档为准：`--no-sandbox` 仅作测试用途（见 [WebView2 官方浏览器标志](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/webview-features-flags.md)），且**提权宿主进程会忽略 `WEBVIEW2_*` 环境变量覆盖**（见 [WebView2 官方安全文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/security.md)），此时不能依赖该注入。
 
+**复用旧壳的 CDP 握手判据**：`/json/version` 返回 200 只证明调试端点存活，**不等于页面已正常渲染**——白屏旧壳同样会应答版本接口，而页面级 `Runtime.evaluate` 全部超时。复用既有调试端口前，必须对已打开的 page 目标做一次页面级求值探活（如 `Runtime.evaluate` 求值 `1+1` 并核对返回值）：探活通过才复用；失败则报明确错误并以非零退出码退出，提示先处置失效旧壳，**不静默叠加第二个壳占同一端口**。若根因是上述沙箱阻断，须在控件创建前注入 `--no-sandbox` 并重启壳，再按同一判据复验。
+
 ## 版本差异（5.x → 6.x）
 
 **完整的破坏性变更清单以 [pywebview 官方迁移文档](../pywebview/docs/guide/migration.md) 为准，本文件不重复**；只记两条官方文档易踩错的实测增量：① `easy_drag` 在 6.2.1 即为 `create_window` 默认 `True`（官方注明 v6.2+，别误读成 v6.3+）；② 模块本身无 `__version__` 属性，读它报 AttributeError，核验版本须用 `importlib.metadata.version("pywebview")`。新项目用 6.x，依赖声明保持 `pywebview>=5.0`。

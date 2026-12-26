@@ -1,0 +1,305 @@
+window.pywebview = {
+  token: '%(token)s',
+  _bridgeToken: '%(bridge_token)s',
+  platform: '%(platform)s',
+  api: {},
+  _eventHandlers: {},
+  _returnValuesCallbacks: {},
+
+  _createApi: function (funcList) {
+    // A closure, not `new Function`, so the JS API works without 'unsafe-eval'.
+    function apiFunction(funcName, paramCount) {
+      var func = function () {
+        var id = (Math.random() + '').substring(2);
+        var promise = new Promise(function (resolve, reject) {
+          window.pywebview._checkValue(funcName, resolve, reject, id);
+        });
+        window.pywebview._jsApiCallback(funcName, Array.prototype.slice.call(arguments), id);
+        return promise;
+      };
+      // Keep `length` equal to the number of Python parameters.
+      try {
+        Object.defineProperty(func, 'length', { value: paramCount });
+      } catch (e) {
+        // An engine that cannot redefine `length` keeps 0, and the function still works.
+      }
+      return func;
+    }
+
+    for (var i = 0; i < funcList.length; i++) {
+      var element = funcList[i];
+      var funcName = element.func;
+      var params = element.params;
+
+      // Create nested structure and assign function
+      var funcHierarchy = funcName.split('.');
+      var functionName = funcHierarchy.pop();
+      var nestedObject = funcHierarchy.reduce(function (obj, prop) {
+        if (!obj[prop]) {
+          obj[prop] = {};
+        }
+        return obj[prop];
+      }, window.pywebview.api);
+
+      nestedObject[functionName] = apiFunction(funcName, params.length);
+      window.pywebview._returnValuesCallbacks[funcName] = {};
+    }
+  },
+
+  _jsApiCallback: function (funcName, params, id) {
+    var token = window.pywebview._bridgeToken;
+    switch (window.pywebview.platform) {
+      case 'qtwebkit':
+      case 'android-webkit':
+        return window.external.call(funcName, pywebview.stringify(params), id, token);
+      case 'edgechromium':
+      case 'winui3':
+        // Full file path support for WebView2
+        if (
+          params.event instanceof Event &&
+          params.event.type === 'drop' &&
+          params.event.dataTransfer.files
+        ) {
+          chrome.webview.postMessageWithAdditionalObjects(
+            'FilesDropped',
+            params.event.dataTransfer.files
+          );
+        }
+        return window.chrome.webview.postMessage([
+          funcName,
+          pywebview.stringify(params),
+          id,
+          token,
+        ]);
+      case 'cocoa':
+      case 'gtkwebkit2':
+        return window.webkit.messageHandlers.jsBridge.postMessage(
+          pywebview.stringify(
+            { funcName: funcName, params: params, id: id, token: token }
+          )
+        );
+      case 'qtwebengine':
+        if (!window.pywebview._QWebChannel) {
+          setTimeout(function () {
+            window.pywebview._QWebChannel.objects.external.call(
+              funcName,
+              pywebview.stringify(params),
+              id,
+              token
+            );
+          }, 100);
+        } else {
+          window.pywebview._QWebChannel.objects.external.call(
+            funcName,
+            pywebview.stringify(params),
+            id,
+            token
+          );
+        }
+        break;
+      default:
+        break;
+    }
+  },
+
+  _checkValue: function (funcName, resolve, reject, id) {
+    window.pywebview._returnValuesCallbacks[funcName][id] = function(returnObj) {
+      var value = returnObj.value;
+      var isError = returnObj.isError;
+
+      delete window.pywebview._returnValuesCallbacks[funcName][id];
+
+      if (isError) {
+        var pyError = JSON.parse(value);
+        var error = new Error(pyError.message);
+        error.name = pyError.name;
+        error.stack = pyError.stack;
+
+        reject(error);
+      } else {
+        resolve(JSON.parse(value));
+      }
+    };
+  },
+  _asyncCallback: function (result, id) {
+    window.pywebview._jsApiCallback('pywebviewAsyncCallback', result, id);
+  },
+  _isPromise: function (obj) {
+    return (
+      !!obj &&
+      (typeof obj === 'object' || typeof obj === 'function') &&
+      typeof obj.then === 'function'
+    );
+  },
+
+  stringify: function stringify(obj, timing) {
+    function tryConvertToArray(obj) {
+      try {
+        return Array.prototype.slice.call(obj);
+      } catch (e) {
+        return obj;
+      }
+    }
+
+    // Array-like host objects, such as NodeList, HTMLCollection or arguments, become arrays.
+    // Plain objects stay objects even with a length property, as the window object has.
+    // The prototype check also matches Object.prototype of another realm, such as an iframe.
+    function isArrayLike(a) {
+      if (Array.isArray(a) || typeof a.length !== 'number') {
+        return false;
+      }
+      var proto = Object.getPrototypeOf(a);
+      if (
+        Object.prototype.toString.call(a) === '[object Object]' &&
+        (proto === null || Object.getPrototypeOf(proto) === null)
+      ) {
+        return false;
+      }
+      return a.length >= 0 && (a.length === 0 || (a.length - 1) in a);
+    }
+
+    function serialize(obj, ancestors) {
+      try {
+        if (obj instanceof Window) return 'Window';
+        if (obj instanceof Node) {
+          obj = pywebview.domJSON.toJSON(obj, {
+            metadata: false,
+            serialProperties: true,
+          });
+        }
+
+        var boundSerialize = serialize.bind(obj);
+
+        if (typeof obj !== 'object' || obj === null) {
+          return obj;
+        }
+
+        while (
+          ancestors.length > 0 &&
+          ancestors[ancestors.length - 1] !== this
+        ) {
+          ancestors.pop();
+        }
+
+        if (ancestors.indexOf(obj) > -1) {
+          return '[Circular Reference]';
+        }
+        ancestors.push(obj);
+
+        if (isArrayLike(obj)) {
+          obj = tryConvertToArray(obj);
+        }
+
+        if (Array.isArray(obj)) {
+          // The array may have an own map property
+          var arr = Array.prototype.map.call(obj, function (value) {
+            return boundSerialize(value, ancestors);
+          });
+          return arr;
+        }
+
+        var newObj = {};
+        for (var key in obj) {
+          if (typeof obj === 'function') {
+            continue;
+          }
+          newObj[key] = boundSerialize(obj[key], ancestors);
+        }
+        return newObj;
+      } catch (e) {
+        console.error(e);
+        return e.toString();
+      }
+    }
+
+    var startTime = +new Date();
+
+    var _serialize = serialize.bind(null);
+    var finalObj = _serialize(obj, []);
+    var result = JSON.stringify(finalObj);
+
+    var endTime = +new Date();
+    if (timing) {
+      console.log('Serialization time: ' + (endTime - startTime) / 1000 + 's');
+    }
+    return result;
+  },
+
+  _getNodeId: function (element) {
+    if (!element) {
+      return null;
+    }
+    var pywebviewId =
+      element.getAttribute('data-pywebview-id') ||
+      Math.random().toString(36).substr(2, 11);
+    if (!element.hasAttribute('data-pywebview-id')) {
+      element.setAttribute('data-pywebview-id', pywebviewId);
+    }
+    return pywebviewId;
+  },
+
+  _insertNode: function (node, parent, mode) {
+    if (mode === 'LAST_CHILD') {
+      parent.appendChild(node);
+    } else if (mode === 'FIRST_CHILD') {
+      parent.insertBefore(node, parent.firstChild);
+    } else if (mode === 'BEFORE') {
+      parent.parentNode.insertBefore(node, parent);
+    } else if (mode === 'AFTER') {
+      parent.parentNode.insertBefore(node, parent.nextSibling);
+    } else if (mode === 'REPLACE') {
+      parent.parentNode.replaceChild(node, parent);
+    }
+  },
+
+  _loadCss: function (css) {
+    var interval = setInterval(function () {
+      if (document.readyState === 'complete') {
+        clearInterval(interval);
+
+        var cssElement = document.createElement('style');
+        cssElement.type = 'text/css';
+        cssElement.innerHTML = css;
+        document.head.appendChild(cssElement);
+      }
+    }, 10);
+  },
+
+  _processElements: function (elements) {
+    var serializedElements = [];
+
+    for (var i = 0; i < elements.length; i++) {
+      var pywebviewId;
+      if (elements[i] === window) {
+        pywebviewId = 'window';
+      } else if (elements[i] === document) {
+        pywebviewId = 'document';
+      } else {
+        pywebviewId = window.pywebview._getNodeId(elements[i]);
+      }
+
+      var node = pywebview.domJSON.toJSON(elements[i], {
+        metadata: false,
+        serialProperties: true,
+        deep: false,
+      });
+
+      node._pywebviewId = pywebviewId;
+      serializedElements.push(node);
+    }
+
+    return serializedElements;
+  },
+
+  _debounce: function (func, delay) {
+    var timeout;
+    return function () {
+      var context = this;
+      var args = arguments;
+      clearTimeout(timeout);
+      timeout = setTimeout(function () {
+        func.apply(context, args);
+      }, delay);
+    };
+  },
+};

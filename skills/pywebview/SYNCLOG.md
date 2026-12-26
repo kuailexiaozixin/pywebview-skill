@@ -6,6 +6,7 @@
 
 | 日期 | 范围 | 变更摘要 |
 |---|---|---|
+| 2026-12-26 | `SKILL.md` / `references/01` / `scripts/check_self_authored_contract.py` / `scripts/track_upstream.py` | 补「复用旧壳的 CDP 握手判据」（页面级求值与不叠加双壳）；新增自研文件防覆盖契约并串入 `track_upstream.py` 第 4 线；解读文档复核随每次 sync 在 SYNCLOG 记录 |
 | 2026-12-21 | `SKILL.md` / `examples/解读/08,09` | 清除过程痕迹（时点标注/实测标签/PASS 叙事）与重复实证小结；08 补 CDP host 绑定坑与 Origin 两套方案、09 新增内置 Playwright 自指自动化 |
 | 2026-12-15 | `SKILL.md` / `CODEMAP.md` / `README.md` / `references/01-04,06-07` / `scripts/pywebview_capability_probe.py` | 校正托盘进程写法、HWND 取法、求值互等的版本定性；就近补入形态裁剪、首帧遮罩、投递纪律、原生外壳与构建隔离；阶段编排、诊断表与探针同步扩充；四项端到端实测通过 |
 | 2026-12-15 | `SKILL.md` / `CODEMAP.md` / `references/01-04,07` / `scripts/pywebview_capability_probe.py` | issues 深度研究驱动的第二轮：R04 补全局热键两方案（独立线程自泵 / UI 线程 WndProc）对比与选型；区分 js_api 掉帧(6.0 已修)与求值互等；blocking handler 平台例外 + 实测挂起边界；透明三坑 / Window 不可序列化官方定性 / `_serializable` 精细控制 / 动态拖拽区 / 打包三症状 / 窗口居中回归；诊断表补 6 行、探针补 E/S/H 三组断言；事件名 `on_*` 前缀经实测确认未采用（issue 结论过时） |
@@ -29,3 +30,4 @@
 | 2026-12-20 | stellarhub | tarball | 539ff2ef459c | 843 文件 |
 | 2026-12-20 | autorewarder | tarball | c7d1bb82109c | 81 文件 |
 | 2026-12-23 | autorewarder | tarball | 93951f27ba7f | 81 文件 |
+| 2026-12-26 | autorewarder | tarball | e2bd993ecd14 | 81 文件 |

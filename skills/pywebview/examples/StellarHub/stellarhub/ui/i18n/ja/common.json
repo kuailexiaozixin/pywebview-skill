@@ -1,0 +1,21 @@
+{
+  "Automatic": "自動",
+  "Same as Windows: {lang}": "Windows と同じ: {lang}",
+  "English": "英語",
+  "Spanish": "スペイン語",
+  "Portuguese (Brazil)": "ポルトガル語 (ブラジル)",
+  "Italian": "イタリア語",
+  "French": "フランス語",
+  "Chinese (Simplified)": "中国語 (簡体字)",
+  "Japanese": "日本語",
+  "Russian": "ロシア語",
+  "Ukrainian": "ウクライナ語",
+  "Vietnamese": "ベトナム語",
+  "Last analysis: {when}": "前回の分析: {when}",
+  "Sort ascending": "昇順で並べ替え",
+  "Sort descending": "降順で並べ替え",
+  "Back to the usual order": "通常の順序に戻す",
+  "{os} does not report it": "{os} から報告されません",
+  "macOS does not let apps read the processor temperature without administrator rights.": "macOS では、管理者権限なしにアプリがプロセッサーの温度を読み取ることはできません。",
+  "Linux reports no processor temperature on this PC: no hardware sensor driver gives one. Loading the processor’s sensor module (coretemp for Intel, k10temp for AMD) usually makes it appear.": "この PC では Linux がプロセッサーの温度を報告していません。温度を提供するセンサードライバーがありません。プロセッサーのセンサーモジュール（Intel は coretemp、AMD は k10temp）を読み込むと、通常は表示されます。"
+}
