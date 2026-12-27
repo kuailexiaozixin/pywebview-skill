@@ -117,3 +117,4 @@ window.state -= on_state     # 退订
 2. **同 key 合并 + 过期帧丢弃**：保留最新值，用自增 token 标记帧序；旧帧到达直接丢，不排队积压。
 3. 配置保存走**单次原子往返**：一次调用提交整个 patch；导入按字段合并，不整体覆盖用户已有配置。
 4. **别把 `Window` / 原生对象挂在 js_api 实例属性上**。6.2.1 装机版的 `get_functions` 会递归遍历原生对象树，刷出大量 COM/线程错误日志；技能随附的上游快照已加 native 跳过保护——这是 **快照与装机版的行为漂移**，以 `scripts/pywebview_capability_probe.py` 当场探测为准，不要凭源码快照断言线上行为。
+   **确切解法（6.2.1 实测）**：若 Controller 必须持有含 `window` 的上下文对象，给该上下文类加类属性 `_serializable = False`（`webview/util.py:636` 会跳过该对象的内省），即可根治递归刷屏；且加上后 `window.dom.document.events.drop += DOMEventHandler(...)`（见 `04-native-interaction.md`「文件拖放」）可正常绑定、零错误。
