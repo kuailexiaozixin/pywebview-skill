@@ -56,7 +56,7 @@ p.remove()
 | `SHOW_DEFAULT_MENUS` | `True` | 显示默认右键菜单 |
 | `WEBVIEW2_RUNTIME_PATH` | `None` | 指定 WebView2 固定版本运行时路径 |
 
-`REMOTE_DEBUGGING_PORT` 与 `debug` 是两套独立开关：`debug` 控制 F12 DevTools 界面，`REMOTE_DEBUGGING_PORT` 控制底层渲染器的 CDP 端口（由 `webview/platforms/webview2core.py:_build_browser_args` 向 `AdditionalBrowserArguments` 追加 `--remote-debugging-port=<port>`，Qt 后端在 `setup_app` 同款注入），两者可组合。F12 界面不等于对外暴露 CDP 端口，外部工具接管须显式设置该键；官方 CDP 三种用法见 [WebView2 官方 CDP 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)，外部工具接入案例见 [pywebview-mcp 解读](../开源社区案例解读/08-pywebview-mcp.md)。
+`REMOTE_DEBUGGING_PORT` 与 `debug` 是两套独立开关：`debug` 控制 F12 DevTools 界面，`REMOTE_DEBUGGING_PORT` 控制底层渲染器的 CDP 端口（由 `webview/platforms/webview2core.py:_build_browser_args` 向 `AdditionalBrowserArguments` 追加 `--remote-debugging-port=<port>`，Qt 后端在 `setup_app` 同款注入），两者可组合。F12 界面不等于对外暴露 CDP 端口，外部工具接管须显式设置该键；官方 CDP 三种用法见 [WebView2 官方 CDP 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)，外部工具接入案例见 [pywebview-mcp 解读](../开源社区案例/开源社区案例解读/05-运行时验证与零改源码注入.md)。
 
 外链交给系统浏览器的底层实现是标准库 `webbrowser.open()`：Windows `edgechromium.py` 在 `NewWindow` 事件、`qt.py` 在 `navigationIntercepted` 与 `createWindow`、`cocoa.py` 在 `decidePolicyForNavigation`、`gtk.py` 在 `_blank` 跳转时调用它。应用也可主动用它打开帮助文档或官网，或作为原生窗口不可用时的备选入口。
 

@@ -3,7 +3,7 @@
 """check_self_authored_contract.py —— 自研文件防覆盖契约（离线、只读、零依赖）。
 
 把 SKILL.md「上游同步机制」中的自研清单变成可执行红线：
-  - 自研编排文件、开源社区案例解读/、官方案例解读/、源码解读/、scripts 自研脚本、templates/ 全部在位；
+  - 自研编排文件、开源社区案例/开源社区案例解读/、官方案例解读/、源码解读/、scripts 自研脚本、templates/ 全部在位；
   - 上述自研路径不得落入 manifest.json 登记的任一上游快照 local_dir（防 sync 覆盖）；
   - 上游功能代码锚点仍在（与 track_upstream.py 第 2 线一致）。
 
@@ -27,7 +27,7 @@ SELF_AUTHORED = [
     "SKILL.md",
     "manifest.json",
     "SYNCLOG.md",
-    "开源社区案例解读/README.md",
+    "开源社区案例/开源社区案例解读/README.md",
     "官方案例解读/01-桥接与求值.md",
     "官方案例解读/02-窗口与生命周期.md",
     "官方案例解读/03-内容与DOM.md",
