@@ -130,6 +130,13 @@
         "**/*-images/*"
       ],
       "_note": "Microsoft 官方 WebView2 文档（MicrosoftDocs/edge-developer 的 microsoft-edge/webview2 子树）：三段式同步 .md 正文 + .yml(TOC/API 元数据)，剔除全部 png 截图与 vsdx 图源（图片链接随正文保留但本地无图，正文文字才是参考值）"
+    },
+    "android-webview-docs": {
+      "media": [
+        "*.png",
+        "OWNERS"
+      ],
+      "_note": "Chromium 官方 Android WebView 文档（chromium/chromium 的 android_webview/docs 子树）：三段式同步 .md 正文，剔除截图与仓库元数据"
     }
   },
   "sources": [
@@ -213,6 +220,17 @@
       "last_synced": "2026-12-20",
       "snapshot_sha256": "9567a8b9050742b359e820d02d92c4b0f635e0895a2bd42df10e58129b9ba953",
       "_note": "微软官方 WebView2 一手文档（concepts/how-to/get-started/reference/platforms/samples/release-notes）。pywebview 底下就是 WebView2，此源是查原生机制/API 边界/企业分发策略的权威依据；references 与解读不重复其内容、只引用。三段式同步，剔除图片。"
+    },
+    {
+      "id": "android-webview-docs",
+      "local_dir": "docs/Android WebView",
+      "repo": "chromium/chromium",
+      "ref": "main",
+      "subpath": "android_webview/docs",
+      "pinned_sha": "f53a8936959fce3acfb5105b96af62e710f68f32",
+      "last_synced": "2026-12-28",
+      "snapshot_sha256": "bb7c19df675e90b5553e2650c123eb74f429f69c7a5291da63b89da2a597f591",
+      "_note": "Chromium 官方 Android WebView 一手文档。pywebview 的 Android 后端直接封装 android.webkit.WebView（addJavascriptInterface / WebViewClient / CookieManager），此源是查 Java Bridge、线程模型、CORS 与文件访问、Cookie、Web 平台兼容性等原生机制的权威依据。三段式同步，剔除图片与仓库元数据。"
     }
   ]
 }

@@ -34,10 +34,10 @@ license: MIT
 
 ## 上游同步机制
 
-本技能的代码目录（`pywebview/`、`examples/*/`）与两份官方文档（`docs/Microsoft Edge WebView2 Runtime`、`pywebview/docs`，后者随 pywebview-core 快照同步）是**上游快照**，通过 manifest 驱动的同步机制跟踪更新：
+本技能的代码目录（`pywebview/`、`开源社区案例/*/`）与三份官方文档（`docs/Microsoft Edge WebView2 Runtime`、`docs/Android WebView`、`pywebview/docs`，后者随 pywebview-core 快照同步）是**上游快照**，通过 manifest 驱动的同步机制跟踪更新：
 
 ```
-manifest.json（逐 source 登记 + per-source exclude 规则；PPX 手工策展不登记、不随 sync；webview2-docs 为 monorepo 子树源走三段式逐 blob 同步）
+manifest.json（逐 source 登记 + per-source exclude 规则；PPX 手工策展不登记、不随 sync；webview2-docs 与 android-webview-docs 为 monorepo 子树源走三段式逐 blob 同步）
     ↓
 scripts/sync_upstream.py（检测远端 HEAD vs pinned_sha → 下载 tarball / 子树逐 blob → 排除 → 原子替换 → 更新 manifest）
     ↓
@@ -61,7 +61,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 * [`manifest.json`](manifest.json) 的 `exclude` 列表在同步替换前剔除无用文件（.git/、CI 配置、文档构建产物、品牌素材），**不影响 pywebview 运行功能代码**
 
-* `开源社区案例/开源社区案例解读/`、`官方案例解读/`、`源码解读/`、`SKILL.md`、[`manifest.json`](manifest.json)、[`SYNCLOG.md`](SYNCLOG.md) 是**自研编排/解读文件**，绝不随上游替换；`scripts/` 的 [`ui_window_verify.py`](scripts/ui_window_verify.py) / [`ui_automate.py`](scripts/ui_automate.py) / [`pywebview_capability_probe.py`](scripts/pywebview_capability_probe.py) / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`project-blueprints/` 项目蓝图 + `backends/` 后端专属模板 + [`shared/launcher.py`](templates/shared/launcher.py) 启动引擎）同属自研内容，同样不随 `sync` 替换；`docs/Microsoft Edge WebView2 Runtime` 是同步产物（微软官方文档）
+* `开源社区案例/开源社区案例解读/`、`官方案例解读/`、`源码解读/`、`SKILL.md`、[`manifest.json`](manifest.json)、[`SYNCLOG.md`](SYNCLOG.md) 是**自研编排/解读文件**，绝不随上游替换；`scripts/` 的 [`ui_window_verify.py`](scripts/ui_window_verify.py) / [`ui_automate.py`](scripts/ui_automate.py) / [`pywebview_capability_probe.py`](scripts/pywebview_capability_probe.py) / `run_ui_verify.bat` / `bootstrap_project.ps1`、`templates/` 模板（`project-blueprints/` 项目蓝图 + `backends/` 后端专属模板 + [`shared/launcher.py`](templates/shared/launcher.py) 启动引擎）同属自研内容，同样不随 `sync` 替换；`docs/Microsoft Edge WebView2 Runtime` 与 `docs/Android WebView` 是同步产物（官方一手文档）
 
 * 功能代码锚点（[`track_upstream.py`](scripts/track_upstream.py) 第 2 线）：[`webview/__init__.py`](pywebview/webview/__init__.py)、[`webview/js/api.js`](pywebview/webview/js/api.js)、[`webview/platforms/edgechromium.py`](pywebview/webview/platforms/edgechromium.py)、[`webview/window.py`](pywebview/webview/window.py) 必须存在
 * 自研文件防覆盖契约（[`track_upstream.py`](scripts/track_upstream.py) 第 4 线，独立入口 [`scripts/check_self_authored_contract.py`](scripts/check_self_authored_contract.py)）：上述自研清单须全部在位且不得落入 [`manifest.json`](manifest.json) 任一上游快照 `local_dir`，防同步替掉自研编排文档与脚本
@@ -92,6 +92,8 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 > 本技能的材料分布：上游源码快照在 `pywebview/`（禁手改，[`manifest.json`](manifest.json)/[`SYNCLOG.md`](SYNCLOG.md) 为同步清单与日志）；社区案例集在 `开源社区案例/`，其解读文档集在 `开源社区案例/开源社区案例解读/`（[专题总索引](开源社区案例/开源社区案例解读/README.md)，按功能主题组织的机制级深度解读）；bootstrap 与质检脚本、原生窗口参考分别登记在阶段 2、阶段 9 的「看哪」。阶段 1 先看 [官方案例解读 · 桥接与求值](官方案例解读/01-桥接与求值.md) 与示例集定环境。
 
+面向 Android 平台评估 WebView 能力时，从 [Android WebView 文档总览](docs/Android%20WebView/README.md) 与 [架构总览](docs/Android%20WebView/architecture.md) 理解系统 WebView 的定位，对照 [Web 平台兼容性目标](docs/Android%20WebView/web-platform-compatibility.md) 与 [旧版本系统行为差异](docs/Android%20WebView/legacy-os-behavior.md) 判断跨平台渲染一致性的边界。
+
 ### 阶段 1 · 环境与依赖（先探后写）
 
 - 定平台→定后端：Windows→WebView2(`edgechromium`)、macOS→Cocoa/WebKit、Linux→GTK/Qt；`gui=` 可强制
@@ -102,6 +104,8 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 要把某个宿主平台的 WebView2 真正跑起来，沿 [WebView2 入门教程索引](docs/Microsoft%20Edge%20WebView2%20Runtime/get-started/get-started.md) 选对应宿主：原生 [Win32](docs/Microsoft%20Edge%20WebView2%20Runtime/get-started/win32.md)、[WinForms](docs/Microsoft%20Edge%20WebView2%20Runtime/get-started/winforms.md)、[WinUI](docs/Microsoft%20Edge%20WebView2%20Runtime/get-started/winui.md) 与 [WinUI2](docs/Microsoft%20Edge%20WebView2%20Runtime/get-started/winui2.md)、[WPF](docs/Microsoft%20Edge%20WebView2%20Runtime/get-started/wpf.md)，以及嵌入式场景的 [HoloLens2](docs/Microsoft%20Edge%20WebView2%20Runtime/get-started/hololens2.md)；落到平台细节时再查 [Win32](docs/Microsoft%20Edge%20WebView2%20Runtime/platforms/win32.md)、[WinForms](docs/Microsoft%20Edge%20WebView2%20Runtime/platforms/winforms.md)、[WPF](docs/Microsoft%20Edge%20WebView2%20Runtime/platforms/wpf.md)、[WinUI2/UWP](docs/Microsoft%20Edge%20WebView2%20Runtime/platforms/winui2-uwp.md)、[WinUI3/Windows App SDK](docs/Microsoft%20Edge%20WebView2%20Runtime/platforms/winui3-windows-app-sdk.md) 与 [HoloLens2/Unity](docs/Microsoft%20Edge%20WebView2%20Runtime/platforms/hololens-2-unity.md) 的 platform 指南，其中预览通道与运行时就绪准备见 [机器环境准备](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/machine-setup.md)，要照着完整原生宿主工程搭环境可分别参考 [WinUI3 示例](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/webview2-winui3-sample.md) 与 [UWP 示例](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/webview2_sample_uwp.md)；至于常青版与定版运行时各自的更新责任与离线取舍，[Evergreen 与 Fixed Version 对比](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/evergreen-vs-fixed-version.md) 给出了与本阶段随包分发决策对应的判据。
 
 **判据**：`import webview` + `create_window("t","about:blank")` + `start()` 出一窗即环境 OK。
+
+Android 后端的环境准备沿 [快速上手](docs/Android%20WebView/quick-start.md)、[构建说明](docs/Android%20WebView/build-instructions.md) 与 [设备准备](docs/Android%20WebView/device-setup.md) 落地，分发形态与提供程序选择见 [WebView 提供程序](docs/Android%20WebView/webview-providers.md) 与 [发布通道](docs/Android%20WebView/channels.md)。
 
 ### 阶段 2 · 选骨架（「窗口装什么 + 前后端怎么连」）
 
@@ -132,6 +136,8 @@ webview.start()
 
 Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/communicate-btwn-web-native.md)；当 Controller 要从宿主侧主动把对象投影给页面时，先读 [宿主对象注入 JS](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/hostobject.md) 理解暴露面的代价，需要让页面调用 Windows 运行时能力时再沿 [从 JS 调 WinRT](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/winrt-from-js.md) 与 [WinRT/JS 类型转换](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/winrt-js-conversion.md) 核对类型边界——这几篇是底层机制参考，pywebview 的 `js_api` 已经把常见互操作收窄成单一 Controller，日常开发不必绕过它。
 
+pywebview 的 Android 后端通过 `addJavascriptInterface` 暴露桥接对象，其对象生命周期、参数与返回值转换、线程约束与安全边界见 [WebView Java Bridge](docs/Android%20WebView/java-bridge.md)。
+
 ### 阶段 4 · 桥接选型（JS↔Python 4 模式，按需组合）
 
 | 模式 | 触发场景 | 机制 |
@@ -142,6 +148,8 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 | **State** Python→JS（持续） | 高频状态（>1/s） | `window.state.k=v` + JS `state.addEventListener` |
 
 **判据**：用户触发→Pull；完成/出错→Push；多方响应→Event；高频小更新→State；大量且要顺序→专用线程有序队列（StellarHub `JsSender`）。社区案例中的双向 state、RPC 窄接口与 JSON 消息桥实践见 [桥接与状态同步](开源社区案例/开源社区案例解读/01-桥接与状态同步.md)，跨语言调用链见 [数据流与跨语言桥接](源码解读/04-数据流与interop.md)；页面侧脚本的编写约束与执行时机参考 [JS 侧开发要点](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/javascript.md)。
+
+本地文件与跨域访问的行为（含 `intent://`、`content://`、`file:///android_asset`、`shouldInterceptRequest`）见 [CORS 与 WebView API](docs/Android%20WebView/cors-and-webview-api.md)，内核级调试开关见 [命令行参数](docs/Android%20WebView/commandline-flags.md)。
 
 ### 阶段 5 · 生命周期与事件
 
@@ -163,6 +171,8 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 
 **判据**：js_api 方法「启动后台任务立即返回」，结果**投递**回 JS，不在回调里同步求值。高频更新同 key 合并 + token 丢过期帧；卡住时先跑 [`scripts/pywebview_capability_probe.py`](scripts/pywebview_capability_probe.py) 的回调计时项定性，再按版本线程模型处理，细则见 [桥接与求值](官方案例解读/01-桥接与求值.md)，社区案例的有序求值队列与后台任务实践见 [线程模型与求值治理](开源社区案例/开源社区案例解读/02-线程模型与求值治理.md)。**底层权威**：WebView2 依赖 UI 线程消息泵、阻塞它（如同步等待求值）会让事件与回调都不执行，异步事件需用 deferral 且异常时也要完成——见 [WebView2 官方线程模型](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/threading-model.md)；承载这套消息泵的核心对象边界见 [CoreWebView2Environment/Controller](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/environment-controller-core.md)，理解它们的生命周期有助于判断哪些操作只能在环境创建前配置。
 
+Android WebView 的 UI 线程与 Chromium 视图线程约束见 [Android WebView 与 UI 线程](docs/Android%20WebView/threading.md)。
+
 ### 阶段 7 · 安全（暴露面最小化）
 
 - js_api 走 **token 防跨窗口注入**；敏感方法加 `@_protected`（JS 调不到 `load_url`/`evaluate_js` 等）
@@ -178,6 +188,8 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 - DOM 操控：`window.dom.get_elements(...)` / `.click()`（全走 evaluate_js）；完整 DOM API 用法见 [pywebview 官方 DOM 文档](pywebview/docs/guide/dom.md)
 
 内容怎么进窗口决定资源路径与权限分叉，[加载本地内容](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/working-with-local-content.md) 与 [静态内容托管](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/static.md) 分别讲清本地文件与内置服务的取舍；在此基础上要定制界面，右键菜单与外壳能力见 [自定义右键菜单](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/context-menus.md) 和 [自定义 UI](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/customize-ui.md)，需要打印报表时查 [打印](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/print.md)，涉及可视化承载与合成层定制时对照 [WinComp 示例](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/webview2samplewincomp.md)。这些属于原生 WebView2 的底层写法，日常优先用 pywebview 已封装的 `load_url`/`load_html`/`create_file_dialog`/菜单 API，只在封装够不到时按它们补能力。
+
+网页内容呈现与数据管理按问题查 [页面加载机制](docs/Android%20WebView/how-does-loading-work.md)、[onCreateWindow 处理](docs/Android%20WebView/how-does-on-create-window-work.md)、[全屏行为](docs/Android%20WebView/full-screen.md)、[网页布局](docs/Android%20WebView/web-page-layout.md)、[窗口 insets](docs/Android%20WebView/insets.md)、[导航栏](docs/Android%20WebView/navbar.md) 与 [Cookie 管理](docs/Android%20WebView/cookies.md)。
 
 ### 阶段 9 · 自动化测试（在打包前把回归兜住）
 
@@ -199,6 +211,8 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 
 **判据**：新增的每个 js_api 方法 / 事件 handler / 桥接方向都有对应用例；打包产物过 `smoke_test`；UI 验收面（可选）用 pywebview-mcp 驱动真实窗口截图/点击/调用 js_api 断言端到端。
 
+Android 侧的测试与调试沿 [测试编写](docs/Android%20WebView/contributing-tests.md)、[测试执行](docs/Android%20WebView/test-instructions.md)、[开发者界面](docs/Android%20WebView/developer-ui.md)、[网络调试](docs/Android%20WebView/net-debugging.md) 与 [缺陷报告](docs/Android%20WebView/bugreport.md) 展开。
+
 ### 阶段 10 · 打包与分发
 
 - PyInstaller：按平台 `.spec`（react-boilerplate 分平台 / AutoRewarder 标准+便携 / StellarHub Inno / KLine one-file）；`--collect-all` 平台后端；路径按 `sys.frozen`/`sys._MEIPASS` 分叉
@@ -209,6 +223,8 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 
 若要把分发做到 Windows 安装器层面，[自托管内容](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/self-hosting.md) 说明不依赖外网的托管做法，[发布到 UWP 商店](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/publish-uwp-app-store.md) 覆盖商店渠道；真正的安装包编排可从 [部署示例索引](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/deployment-samples.md) 进入，按技术栈挑 [VS installer 部署示例](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/wv2deploymentvsinstallersample.md)、[WiX Burn 部署示例](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/wv2deploymentwixburnbundlesample.md) 或 [WiX 自定义动作示例](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/wv2deploymentwixcustomactionsample.md)，它们与本技能推荐的 Inno Setup 路线同属「把运行时与安装逻辑打包成单一交付物」的工程手法。
 
+系统级分发与预装场景见 [AOSP 系统集成](docs/Android%20WebView/aosp-system-integration.md)、[WebView Shell](docs/Android%20WebView/webview-shell.md)、[移除系统应用](docs/Android%20WebView/removing-system-apps.md) 与 [预发布版本](docs/Android%20WebView/prerelease.md)。
+
 ### 阶段 11 · 调试与排障
 
 - `webview.start(debug=True)` 开 DevTools；`REMOTE_DEBUGGING_PORT` 外接 Playwright / Chrome DevTools；调试手段与常见问题见 [pywebview 官方调试文档](pywebview/docs/guide/debugging.md) 与 [FAQ](pywebview/docs/guide/faq.md)；WebView2 性能瓶颈定位与工具见 [WebView2 官方性能文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/performance.md)
@@ -216,4 +232,6 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 - **`evaluate_js` 卡住**：`closing`/`destroy` 前后别调（窗口销毁时同步等待会挂），用 `run_js`（不取结果）或超时检测兜底（StellarHub）；按现象查 [不变式与诊断表](源码解读/03-不变式与诊断表.md) 与 [模块地图与路由](源码解读/01-模块地图与行为路由.md) 定位实现文件；回调内同步求值是否互等等于所用版本的线程模型，先用 [`scripts/pywebview_capability_probe.py`](scripts/pywebview_capability_probe.py) 计时定性再改架构（见 [桥接与求值](官方案例解读/01-桥接与求值.md)）
 
 往深处排障时，先按 [WebView2 开发最佳实践总纲](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/developer-guide.md) 对号入座，再沿 [WebView2 进程模型](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/process-model.md) 与 [平台组件](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/platform-components.md) 理解多进程与 UDF 的关系，遇到版本能力差异查 [SDK/Runtime 版本与特征检测](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/versioning.md) 与 pywebview 的 [版本破坏性变更](pywebview/docs/guide/migration.md)，并顺着 [版本公告索引](pywebview/docs/blog/README.md) 及 [v3](pywebview/docs/blog/pywebview3.md)、[v5](pywebview/docs/blog/pywebview5.md)、[v6](pywebview/docs/blog/pywebview6.md) 核对变化来龙去脉，WebView2 逐版本变更则直接进 `docs/Microsoft Edge WebView2 Runtime/release-notes/` 按 SDK、Runtime 或日期检索，不靠猜；涉及原生细节时按 [Win32 API 约定](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/win32-api-conventions.md)、[窗口化 vs 可视化承载](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/windowed-vs-visual-hosting.md)、[多 profile 支持](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/multi-profile-support.md) 和 [用户数据文件夹位置/生命周期/清理](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/user-data-folder.md) 定位，需要实验性开关或抢先验证新特性时查 [浏览器特性开关](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/webview-features-flags.md)、[设置预览通道](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/set-preview-channel.md) 与 [预发布测试](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/prerelease-testing.md)；若要在底层拦截或改写网络请求，[WebResourceRequested](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/webresourcerequested.md) 明确它是 low-level 最后手段，优先用简单 API，而终端用户侧的高频疑问见 [终端用户 FAQ](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/end-user-faq.md)。若排障到尽头确认缺陷在 pywebview 库本身，则沿 [贡献指南](pywebview/docs/contributing/README.md) 走 [提 bug](pywebview/docs/contributing/bug_reporting.md) 反馈，或从 [库开发](pywebview/docs/contributing/development.md)、[文档贡献](pywebview/docs/contributing/documentation.md)、[发版](pywebview/docs/contributing/release.md) 参与修复与发布，也可通过 [捐赠](pywebview/docs/contributing/donating.md) 支持上游维护，从而让排障闭环回到上游而非停留在临时绕过。
+
+Android WebView 的常见疑问见 [FAQ](docs/Android%20WebView/faq.md)，功能开关界面见 [Flag UI](docs/Android%20WebView/flag-ui.md)，已废弃的绘制路径见 [软件绘制弃用](docs/Android%20WebView/software_draw_deprecated.md)；生命周期注解、顺序文件 PGO 与社区协作规范分别见 [Lifetime Annotations](docs/Android%20WebView/lifetime-annotations.md)、[自定义顺序文件 PGO](docs/Android%20WebView/custom_orderfile_pgo.md) 与 [社区指南](docs/Android%20WebView/community-guidelines.md)。
 
