@@ -1,7 +1,7 @@
 # pywebview-mcp 深度解读（外部验证工具）
 
-> 这是各示例中**唯一"非应用"条目**——它不是 pywebview 应用，而是一个 FastMCP 服务器，让 AI agent 观察/驱动/调试一个**正在运行**的 pywebview 桌面窗口，且**零改 app 源码**。它补齐了 examples/ 缺失的"运行时 UI 端到端验证"面，与 [SKILL.md](../../SKILL.md) 阶段 9 的 pytest/smoke_test（守逻辑回归）互补——它守"真实窗口"。
-> 项目本体：[../pywebview-mcp/](../pywebview-mcp/)　|　项目 README：[../pywebview-mcp/README.md](../pywebview-mcp/README.md)
+> 这是各示例中**唯一"非应用"条目**——它不是 pywebview 应用，而是一个 FastMCP 服务器，让 AI agent 观察/驱动/调试一个**正在运行**的 pywebview 桌面窗口，且**零改 app 源码**。它补齐了 examples/ 缺失的"运行时 UI 端到端验证"面，与 [SKILL.md](../SKILL.md) 阶段 9 的 pytest/smoke_test（守逻辑回归）互补——它守"真实窗口"。
+> 项目本体：[../pywebview-mcp/](../开源社区案例/pywebview-mcp/)　|　项目 README：[../pywebview-mcp/README.md](../开源社区案例/pywebview-mcp/README.md)
 > 上游：[`com55/pywebview-mcp`](https://github.com/com55/pywebview-mcp) @ `0da11a2`（上游完整快照）
 
 ## 一、它解决什么问题
@@ -75,7 +75,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 **通道选择判据**：要"看"（截图）走 CDP 且仅 Win/WebView2/Qt；要"操作/读 DOM/调 API"走 evaluate_js，全平台。README 也点明"Prefer call_api() when js_api exists"——有 js_api 时优先调它而非模拟点击。
 
-**本案例在官方 CDP 三种用法中的位置**：微软 [官方 CDP 文档](../../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md) 把 CDP 定位为「实现 WebView2 平台尚未实现的功能」，列三种用法——① 进程内 `CallDevToolsProtocolMethodAsync`/`...ForSessionAsync`（Win32 对应 `ICoreWebView2::CallDevToolsProtocolMethod`）；② NuGet `DevToolsProtocolExtension` 强类型包装（已弃用，但 1.0.824/1.0.2271/1.0.2901 仍可下载）；③ 开 `--remote-debugging-port` 让外部工具接入。**本案例走的是第 ③ 种**：pywebview 用 `REMOTE_DEBUGGING_PORT` 透传端口、MCP server 在**外部进程**用 websocket 消费 CDP，而非在 app 进程内调 `CallDevToolsProtocolMethodAsync`。这个选择是因为 MCP 是独立进程、要跨进程驱动；若只在本进程内补一个 WebView2 缺失的能力，官方更推荐 ①（无端口暴露面）。NuGet 包已弃用，新项目别用 ②。另外要区分：`debug=True`/F12 只是打开 DevTools 界面（Arthos/SzBrowser 的 F12 DevTools 属此类），**不等于对外暴露 CDP 端口**——外部接管必须显式开端口，本案例的 `REMOTE_DEBUGGING_PORT` 正是干这个。
+**本案例在官方 CDP 三种用法中的位置**：微软 [官方 CDP 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md) 把 CDP 定位为「实现 WebView2 平台尚未实现的功能」，列三种用法——① 进程内 `CallDevToolsProtocolMethodAsync`/`...ForSessionAsync`（Win32 对应 `ICoreWebView2::CallDevToolsProtocolMethod`）；② NuGet `DevToolsProtocolExtension` 强类型包装（已弃用，但 1.0.824/1.0.2271/1.0.2901 仍可下载）；③ 开 `--remote-debugging-port` 让外部工具接入。**本案例走的是第 ③ 种**：pywebview 用 `REMOTE_DEBUGGING_PORT` 透传端口、MCP server 在**外部进程**用 websocket 消费 CDP，而非在 app 进程内调 `CallDevToolsProtocolMethodAsync`。这个选择是因为 MCP 是独立进程、要跨进程驱动；若只在本进程内补一个 WebView2 缺失的能力，官方更推荐 ①（无端口暴露面）。NuGet 包已弃用，新项目别用 ②。另外要区分：`debug=True`/F12 只是打开 DevTools 界面（Arthos/SzBrowser 的 F12 DevTools 属此类），**不等于对外暴露 CDP 端口**——外部接管必须显式开端口，本案例的 `REMOTE_DEBUGGING_PORT` 正是干这个。
 
 ## 五、核心机制链三：状态/日志与生命周期
 
@@ -122,7 +122,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 3. **MCP 工具层**（`server.py`）：`screenshot()`、`get_dom_tree()`、`click()`、`type_text()`等 `@mcp.tool()` 装饰器暴露给 AI agent；每个工具转调应用内 bridge 的 HTTP 端点（`_get`/`_post`，第 165/177 行）。
 
-4. **截图走 CDP**（`server.py`）：`capture_screenshot` 来自 `cdp.py`，经 `ensure_webview2_cdp_flags`启用 CDP——绕开合成层截图的空洞问题（呼应 [04 原生交互](../../references/04-native-interaction.md) 的截图坑）。
+4. **截图走 CDP**（`server.py`）：`capture_screenshot` 来自 `cdp.py`，经 `ensure_webview2_cdp_flags`启用 CDP——绕开合成层截图的空洞问题（呼应 [04 原生交互](../官方案例解读/04-原生与系统集成.md) 的截图坑）。
 
 **链条结论**：`AI agent → MCP tool → HTTP 请求 → 应用内 bridge._eval_js → window.evaluate_js → DOM 操作/截图`。零改源码的关键：bridge 是可选注入的旁路，应用本身不知情——这是"外部客户端集成"路线的范本。
 

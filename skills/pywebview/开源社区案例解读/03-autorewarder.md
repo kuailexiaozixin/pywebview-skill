@@ -1,7 +1,7 @@
 # AutoRewarder 深度解读
 
 > 这是**多窗口协作 + 关闭到托盘 + 双入口（GUI/headless）**的范本。它示范了 pywebview 应用里两个高频难题的正解：如何让多个窗口共享一个 js_api、如何在关窗时干净回收所有窗口、如何把 GUI 逻辑与命令行定时任务共用一套后端。
-> 项目本体：[../AutoRewarder/](../AutoRewarder/)　|　项目 README：[../AutoRewarder/README.md](../AutoRewarder/README.md)
+> 项目本体：[../AutoRewarder/](../开源社区案例/AutoRewarder/)　|　项目 README：[../AutoRewarder/README.md](../开源社区案例/AutoRewarder/README.md)
 > 上游：[`safarsin/AutoRewarder`](https://github.com/safarsin/AutoRewarder) @ `ffbe0fe`（上游完整快照）
 
 ## 一、它解决什么问题
@@ -40,7 +40,7 @@ if args.headless:
 关键设计：
 - **`parse_known_args` 保留其余参数**：`--account`、`--pc` 等留给 CLI 自己的解析器消费，入口层只吃掉 `--headless`。
 - **先删 `--headless` 再转交**：避免 CLI 解析器因不认识该参数而报错。
-- **webview 懒加载**：`import webview` 和 `from src.api import ...` 都放在 headless 分支**之后**——注释明确写"so the headless path doesn't pay for the pywebview import cost"。定时任务是后台高频触发的，省掉 GUI 库导入开销有实际意义。这是 [SKILL.md 阶段 1](../../SKILL.md) "定后端"与"优雅降级/Headless 路径"原则的具体落地。
+- **webview 懒加载**：`import webview` 和 `from src.api import ...` 都放在 headless 分支**之后**——注释明确写"so the headless path doesn't pay for the pywebview import cost"。定时任务是后台高频触发的，省掉 GUI 库导入开销有实际意义。这是 [SKILL.md 阶段 1](../SKILL.md) "定后端"与"优雅降级/Headless 路径"原则的具体落地。
 
 ## 四、核心机制链二：多窗口共享 Api 与生命周期回收
 
@@ -138,7 +138,7 @@ import webview
 - 4 个窗口共享一个 Api，Api 达 40+ 方法，已成"上帝对象"——[StellarHub](04-stellarhub.md) 用 5 个 js_api 模块按窗口切分是更可扩展的做法。
 - `gui="qt"` 强制 Qt 后端，需 `pywebview[qt]` 依赖，与默认 WebView2 路线不同。
 - 窗口复用用 `webview.windows` 全局列表做"按类型查找"，但列表里没有窗口类型标签，实际是靠 url/标题匹配——窗口多时易脆弱。
-- 托盘依赖 pystray + Pillow（额外依赖），对"零依赖托盘"有需求的场景可参考 [04 原生交互](../../references/04-native-interaction.md) 的 `Shell_NotifyIconW` 路径。
+- 托盘依赖 pystray + Pillow（额外依赖），对"零依赖托盘"有需求的场景可参考 [04 原生交互](../官方案例解读/04-原生与系统集成.md) 的 `Shell_NotifyIconW` 路径。
 
 ## 十、关键文件索引
 

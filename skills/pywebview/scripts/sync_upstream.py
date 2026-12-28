@@ -21,7 +21,7 @@
   两条通道最后都更新 manifest.json（pinned_sha / last_synced / snapshot_sha256）并追加 SYNCLOG.md。
 
 约束:
-  - 本脚本只写 local_dir、manifest.json、SYNCLOG.md，绝不触碰 SKILL.md / references/ 等自研文件。
+  - 本脚本只写 local_dir、manifest.json、SYNCLOG.md，绝不触碰 SKILL.md / 开源社区案例解读/ / 官方案例解读/ / 源码解读/ 等自研文件。
   - exclude 在同步前执行，确保落盘产物已剔除无用文件。
   - 不影响 pywebview 运行功能代码（webview/*.py、webview/js/*、webview/lib/*、interop/android/ 等）绝不出现在 exclude 中。
   - token 从进程环境或 Windows 用户级环境变量后备读取，不落盘、不打印、不覆盖已有、不硬编码路径。

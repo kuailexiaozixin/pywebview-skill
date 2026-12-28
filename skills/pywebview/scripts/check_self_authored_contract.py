@@ -3,7 +3,7 @@
 """check_self_authored_contract.py —— 自研文件防覆盖契约（离线、只读、零依赖）。
 
 把 SKILL.md「上游同步机制」中的自研清单变成可执行红线：
-  - 自研编排文件、references/00..08、scripts 自研脚本、templates/ 全部在位；
+  - 自研编排文件、开源社区案例解读/、官方案例解读/、源码解读/、scripts 自研脚本、templates/ 全部在位；
   - 上述自研路径不得落入 manifest.json 登记的任一上游快照 local_dir（防 sync 覆盖）；
   - 上游功能代码锚点仍在（与 track_upstream.py 第 2 线一致）。
 
@@ -24,18 +24,19 @@ SKILL_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = SKILL_ROOT / "manifest.json"
 
 SELF_AUTHORED = [
-    "CODEMAP.md",
     "SKILL.md",
     "manifest.json",
     "SYNCLOG.md",
-    "references/01-window-and-lifecycle.md",
-    "references/02-js-python-bridge.md",
-    "references/03-dom-and-styling.md",
-    "references/04-native-interaction.md",
-    "references/05-server-window-integration.md",
-    "references/06-window-qa-tooling.md",
-    "references/07-pyinstaller-intergration.md",
-    "references/08-webview2-browser-extensions.md",
+    "开源社区案例解读/README.md",
+    "官方案例解读/01-桥接与求值.md",
+    "官方案例解读/02-窗口与生命周期.md",
+    "官方案例解读/03-内容与DOM.md",
+    "官方案例解读/04-原生与系统集成.md",
+    "官方案例解读/05-打包与完整项目.md",
+    "源码解读/01-模块地图与行为路由.md",
+    "源码解读/02-不变式与诊断表.md",
+    "源码解读/03-数据流与interop.md",
+    "源码解读/04-测试套件断言.md",
     "scripts/ui_window_verify.py",
     "scripts/ui_automate.py",
     "scripts/pywebview_capability_probe.py",

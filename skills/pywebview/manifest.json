@@ -1,5 +1,5 @@
 ﻿{
-  "_comment": "pywebview 技能上游锁定清单。pywebview/、pywebview-react-boilerplate/ 与 examples/ 下各子目录为上游快照（禁止手改），scripts/sync_upstream.py 依据本文件检测并整体替换；exclude 列表在同步替换前剔除无用文件，不影响 pywebview 运行功能代码。SKILL.md / references/ 为自研编排文件，绝不随上游替换。例外：examples/PPX/ 为手工策展摘录（上游 pangao1990/PPX 内嵌恶意 dropper，仅取干净 ppx_py 框架包），不在此清单登记、不随 sync_upstream.py 同步。",
+  "_comment": "pywebview 技能上游锁定清单。pywebview/、pywebview-react-boilerplate/ 与 examples/ 下各子目录为上游快照（禁止手改），scripts/sync_upstream.py 依据本文件检测并整体替换；exclude 列表在同步替换前剔除无用文件，不影响 pywebview 运行功能代码。SKILL.md / references/ 为自研编排文件，绝不随上游替换。例外：开源社区案例/PPX/ 为手工策展摘录（上游 pangao1990/PPX 内嵌恶意 dropper，仅取干净 ppx_py 框架包），不在此清单登记、不随 sync_upstream.py 同步。",
   "exclude": {
     "pywebview-core": {
       "mandatory": [
@@ -21,9 +21,9 @@
         "MANIFEST.in"
       ],
       "media": [
-        "examples/assets/video.mp4",
-        "examples/assets/video.webm",
-        "examples/todos/assets/logo.jpg",
+        "开源社区案例/assets/video.mp4",
+        "开源社区案例/assets/video.webm",
+        "开源社区案例/todos/assets/logo.jpg",
         "docs/blog/pywebview3.png"
       ],
       "_note": "测试套件保留（84+ 文件展示全部 API 用法）；仅剔除 VCS/CI/文档构建/品牌素材"
@@ -144,7 +144,7 @@
     },
     {
       "id": "pywebview-react-boilerplate",
-      "local_dir": "examples/pywebview-react-boilerplate",
+      "local_dir": "开源社区案例/pywebview-react-boilerplate",
       "repo": "r0x0r/pywebview-react-boilerplate",
       "ref": "master",
       "pinned_sha": "355d5598ab18ad462e003c63379ed16fb25955e9",
@@ -152,7 +152,7 @@
     },
     {
       "id": "stellarhub",
-      "local_dir": "examples/StellarHub",
+      "local_dir": "开源社区案例/StellarHub",
       "repo": "estebanarosemena/StellarHub",
       "ref": "main",
       "pinned_sha": "539ff2ef459cadaf3c93a789109c86ac3d5e7d69",
@@ -161,7 +161,7 @@
     },
     {
       "id": "watermark-remover-ai",
-      "local_dir": "examples/WatermarkRemover-AI",
+      "local_dir": "开源社区案例/WatermarkRemover-AI",
       "repo": "D-Ogi/WatermarkRemover-AI",
       "ref": "main",
       "pinned_sha": "127108a5bff1b880ad34ba26ac8b60710b69bb3b",
@@ -169,7 +169,7 @@
     },
     {
       "id": "autorewarder",
-      "local_dir": "examples/AutoRewarder",
+      "local_dir": "开源社区案例/AutoRewarder",
       "repo": "safarsin/AutoRewarder",
       "ref": "main",
       "pinned_sha": "e2bd993ecd1400895afac9d3cddd2b18164ad1e4",
@@ -178,7 +178,7 @@
     },
     {
       "id": "KLinePlayground",
-      "local_dir": "examples/KLinePlayground",
+      "local_dir": "开源社区案例/KLinePlayground",
       "repo": "fat7/KLinePlayground",
       "ref": "master",
       "pinned_sha": "6b2166d4be2033025b7f50fa18d4eda8603e16ec",
@@ -187,7 +187,7 @@
     },
     {
       "id": "littodoo",
-      "local_dir": "examples/littodoo",
+      "local_dir": "开源社区案例/littodoo",
       "repo": "Elishguo/littodoo",
       "ref": "main",
       "pinned_sha": "bcd646a93a7ab496321379793caf45eac7449f2d",
@@ -196,7 +196,7 @@
     },
     {
       "id": "pywebview-mcp",
-      "local_dir": "examples/pywebview-mcp",
+      "local_dir": "开源社区案例/pywebview-mcp",
       "repo": "com55/pywebview-mcp",
       "ref": "master",
       "pinned_sha": "0da11a2671da04c4b48e1d8c2c87d6344b63d893",

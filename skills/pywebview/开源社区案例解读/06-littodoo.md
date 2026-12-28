@@ -1,7 +1,7 @@
 # littodoo 深度解读
 
 > 这是**无边框置顶 widget 窗口 + 原生 helper 扩展 + 双平台（Windows/macOS）**的范本。它用极小代码量实现一个桌面便签/待办：frameless + on_top + easy_drag 窗口、JSON 消息桥、Windows 下用 C# helper 补齐 pywebview 缺失的 pin/drag/外观能力。它的价值在于展示"pywebview 做 widget 窗口"和"用原生 dll 扩展能力边界"两条思路。
-> 项目本体：[../littodoo/](../littodoo/)　|　项目 README：[../littodoo/README.md](../littodoo/README.md)
+> 项目本体：[../littodoo/](../开源社区案例/littodoo/)　|　项目 README：[../littodoo/README.md](../开源社区案例/littodoo/README.md)
 > 上游：[`Elishguo/littodoo`](https://github.com/Elishguo/littodoo) @ `bcd646a`（上游完整快照）
 
 ## 一、它解决什么问题
@@ -41,7 +41,7 @@ if IS_WINDOWS:
 - **状态注入**：`__INIT__` 是 `load_state()` 读出的 JSON 字符串（含 color/pin/opacity/items），前端启动时直接读 `window.__INIT__` 恢复状态——避免"开窗后再异步拉状态"的闪烁。
 - **资源内联**：CSS 和图标（base64）直接内联进 HTML，冻结后无需额外资源文件。
 - **`json.dumps` 转义**：平台名和状态都经 json.dumps，防止注入破坏脚本。
-- 这是"HTML 字符串 + 数据注入"骨架变体（见 [05 服务与窗口集成](../../references/05-server-window-integration.md) 的骨架分类）的巧用——比起 HTTP 服务轻量，适合单页 widget。
+- 这是"HTML 字符串 + 数据注入"骨架变体（见 [05 服务与窗口集成](../官方案例解读/05-打包与完整项目.md) 的骨架分类）的巧用——比起 HTTP 服务轻量，适合单页 widget。
 
 ## 四、核心机制链二：JSON 消息桥（`Api.msg`）
 
@@ -76,7 +76,7 @@ def on_loaded():
     except Exception: pass
 ```
 
-1. **`events.shown.wait()`**：`start(func=)` 的 func 在 GUI 线程启动后被调用，但此刻窗口可能尚未真正显示；原生 helper 的 `NativeChrome.Install(window.native, ...)` 需要有效句柄，故先 `shown.wait()` 同步等首次显示。对应 [01 窗口与生命周期](../../references/01-window-and-lifecycle.md) 的"HWND 必须在窗口创建后取"。
+1. **`events.shown.wait()`**：`start(func=)` 的 func 在 GUI 线程启动后被调用，但此刻窗口可能尚未真正显示；原生 helper 的 `NativeChrome.Install(window.native, ...)` 需要有效句柄，故先 `shown.wait()` 同步等首次显示。对应 [01 窗口与生命周期](../源码解读/01-模块地图与行为路由.md) 的"HWND 必须在窗口创建后取"。
 2. **`clr.AddReference(WindowsNative.dll)`**（`windows_integration.py`）：用 pythonnet（`clr`）加载 C# dll，`from ToDoTie.Windows import NativeChrome` 拿到类，`NativeChrome.Install(window.native, icon, launcher, color, opacity)` 传入 WinForms 窗口实例和状态。
 3. **装完回推前端**：`evaluate_js("window.__native && ...applyOpacity()")` 用短电路 `&&` 安全调用，让前端应用透明度。
 

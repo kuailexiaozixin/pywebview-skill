@@ -1,7 +1,87 @@
-# 03 DOM 操作与样式注入
+# 官方案例解读 · 内容与 DOM
 
-> 上游 [pywebview 官方 DOM 文档](../pywebview/docs/guide/dom.md) 与 [API 参考](../pywebview/docs/api/README.md) 已覆盖 DOM 元素 API 与 settings 字段签名；本文件只记：6.2.1 的实测默认值、实现级行为（外链到底谁在开）、日志读取时点与透明窗口的互斥条件。文档创建时注入脚本（`AddScriptToExecuteOnDocumentCreated` 等价）跨所有导航复用的风险见 [WebView2 官方安全文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/security.md)。
-> 本地实证时点：pywebview 6.2.1（探针 A1–A8/C1/C2 全过）。
+> 本系列解读随 pywebview-core 同步的官方 `pywebview/examples/` 最小示例（每个文件演示一个 API 点），按主题分篇；实证增量与跨案例判据按主题就地融入。示例源码见 [上游 examples/](../pywebview/examples/)。
+
+#### F. 内容加载与切换
+
+**`change_url.py`** — 运行时切 URL
+- APIs：`window.load_url('https://...')`（`@_protected`）
+- 模式：func 内 sleep 10s 后切 URL。旧 server 停止、新 URL 加载。
+
+**`load_html.py`** — 运行时切 HTML
+- APIs：`window.load_html('<h1>...</h1>')`（`@_protected`）
+- 模式：func 内 sleep 5s 后替换为内联 HTML。等价于 JS 侧 `document.open/write/close` 但走平台层。
+
+**`load_css.py`** — 运行时注入 CSS
+- APIs：`window.load_css('body { background: red !important; }')`
+- 模式：不替换页面、不重新加载——仅追加 `<style>` 标签。适合运行时主题切换。
+
+**`get_current_url.py`** — 读当前 URL
+- APIs：`window.get_current_url()`
+- 模式：`start(func, window)` 中打印当前 URL。SPA 路由跟踪场景。
+
+**`user_agent.py`** — 自定义 User-Agent
+- APIs：`start(user_agent='Custom user agent')`
+- 模式：全局设置，影响所有窗口的请求头。
+
+**`cookies.py`** — 读/清 cookies + 持久化
+- APIs：`window.get_cookies()`、`window.clear_cookies()`、`start(..., private_mode=False, http_server=True, http_port=13377)`
+- 模式：`private_mode=False` + 指定 port → 启用磁盘持久化（默认 private 模式 cookies 不保存）。JS 侧 `Api.clearCookies()` 调 Python 清 cookies。
+
+---
+
+
+#### H. DOM 操作
+
+**`dom_manipulation.py`** — 完整 DOM 操作面板
+- APIs：`window.dom.create_element(html, parent)`、`element.remove()`、`element.move(target)`、`element.attributes = {...}`、`element.click()`、`element.toggle()`、`element.copy()`、`element.empty()`、`element.classes.toggle(cls)`
+- 模式：按钮触发各种 DOM 操作（创建随机色方块、移除、移动容器间、清空）；每次操作后更新按钮 disabled 状态。
+
+**`dom_traversal.py`** — 子/父/兄弟遍历
+- APIs：`element.children`（list）、`element.parent`、`element.next`、`element.previous`
+- 模式：CSS selector 取固定元素后，按 DOM 树关系打印邻居。
+
+**`dom_events.py`** — DOM 事件绑定 + DOMEventHandler
+- APIs：`window.dom.document.events.scroll += DOMEventHandler(handler, prevent_default, stop_propagation, debounce)`、`element.events.click += handler`
+- 模式：scroll 事件用 `debounce=100` 防抖；click/input 事件直绑；取消绑定用 `-= handler`。handler 签名 `e` 是 dict-like（`e['target']['value']` 等）。
+
+**`drag_drop.py`** — 文件拖放
+- APIs：`window.dom.document.events.drop += DOMEventHandler(on_drop, True, True)`
+- 模式：监听 `dragenter/dragstart/dragover/drop` 四类事件（前三用 `prevent_default=True` 允许 drop）；`on_drop` 读 `e['dataTransfer']['files']`，每个 file 有 `pywebviewFullPath` 属性（平台层注入的文件系统绝对路径）。
+
+**`get_elements.py`** — 批量 CSS 查询
+- APIs：`window.dom.get_elements('#id')` → 单个、`get_elements('.class')` → 列表
+- 模式：对比 `get_element`（取第一个）vs `get_elements`（取全部）。
+
+---
+
+#### I. 设置 / 全局行为
+
+**`settings.py`** — 修改全局行为
+- APIs：`webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = False`、`settings['OPEN_DEVTOOLS_IN_DEBUG'] = False`、`settings['ALLOWED_ORIGINS'] = [...]`
+- 模式：模块级 ImmutableDict 在 `create_window` 前设置；改一次影响所有窗口。
+
+**`downloads.py`** — 启用文件下载
+- APIs：`webview.settings['ALLOW_DOWNLOADS'] = True`
+- 模式：默认下载被拦截；设 True 后浏览器下载行为生效（平台原生保存对话框）。
+
+**`links.py`** — 内外链行为
+- APIs：`create_window(html=...)`（含 `target='_blank'` 链接）
+- 模式：默认 `OPEN_EXTERNAL_LINKS_IN_BROWSER=True`（`_blank` 走系统浏览器）；普通链接在窗口内跳。
+
+**`remote_debugging.py`** — 远程调试端口
+- APIs：`webview.settings['REMOTE_DEBUGGING_PORT'] = 9222`
+- 模式：仅 edgechromium / winui3 后端。外部 Playwright/Chrome DevTools 可连 `http://localhost:9222`。
+
+**`debug.py`** — DevTools 面板
+- APIs：`start(debug=True)`
+- 模式：自动打开 DevTools（默认 `OPEN_DEVTOOLS_IN_DEBUG=True`）。
+
+---
+
+---
+
+## 专题实证 · 03-dom-and-styling
 
 ## Python 侧 DOM（探针已断言）
 
@@ -63,7 +143,7 @@ p.remove()                      # 删除自身
 | `SHOW_DEFAULT_MENUS` | `True` | 显示默认右键菜单 |
 | `WEBVIEW2_RUNTIME_PATH` | `None` | 指定 WebView2 固定版本运行时路径（离线/受控环境部署） |
 
-**`REMOTE_DEBUGGING_PORT` 的写法约束**（源码实证，易踩）：`webview.settings` 是 `ImmutableDict`（`webview/util.py` 的 `ImmutableDict` 类）——**不能新增键、不能删键，只能改已存在的键**，写新键抛 `KeyError`；该键默认 `None`（`webview/__init__.py` 的 `settings` 字典），赋值必须在 `webview.start()` 之前才生效。它与 `debug` 是**两套独立开关**：`debug` 控 F12 DevTools 界面，`REMOTE_DEBUGGING_PORT` 控底层渲染器的 CDP 端口（实现在 `webview/platforms/webview2core.py` 的 `_build_browser_args`，向 `AdditionalBrowserArguments` 追加 `--remote-debugging-port=<port>`；Qt 后端在 `webview/platforms/qt.py` 的 `setup_app` 同款注入），两者可组合。`debug=True`/F12 只开给人看的界面，**不等于对外暴露 CDP 端口**——外部工具接管须显式设此键。CDP 三种用法与官方分类见 [WebView2 官方 CDP 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)，案例落地见 [pywebview-mcp 解读](../examples/解读/08-pywebview-mcp.md)。
+**`REMOTE_DEBUGGING_PORT` 的写法约束**（源码实证，易踩）：`webview.settings` 是 `ImmutableDict`（`webview/util.py` 的 `ImmutableDict` 类）——**不能新增键、不能删键，只能改已存在的键**，写新键抛 `KeyError`；该键默认 `None`（`webview/__init__.py` 的 `settings` 字典），赋值必须在 `webview.start()` 之前才生效。它与 `debug` 是**两套独立开关**：`debug` 控 F12 DevTools 界面，`REMOTE_DEBUGGING_PORT` 控底层渲染器的 CDP 端口（实现在 `webview/platforms/webview2core.py` 的 `_build_browser_args`，向 `AdditionalBrowserArguments` 追加 `--remote-debugging-port=<port>`；Qt 后端在 `webview/platforms/qt.py` 的 `setup_app` 同款注入），两者可组合。`debug=True`/F12 只开给人看的界面，**不等于对外暴露 CDP 端口**——外部工具接管须显式设此键。CDP 三种用法与官方分类见 [WebView2 官方 CDP 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)，案例落地见 [pywebview-mcp 解读](../开源社区案例解读/08-pywebview-mcp.md)。
 
 ## 外部链接行为的内部实现
 
@@ -197,7 +277,7 @@ window = webview.create_window('App', url, frameless=True, easy_drag=False)
 ## 窗口形态与区域裁剪（Win32 Region）
 
 > **适用场景**：悬浮件 / 桌宠 / 贴边收纳——同一窗口在「正常 / 细条 / 窄栏」间切换，不重建窗口。
-> 几何读数与 DPI 换算集中在 [01 窗口与生命周期](01-window-and-lifecycle.md) 的「Win32 几何实测读数」，本节只写流程与判据。
+> 几何读数与 DPI 换算集中在 [01 窗口与生命周期](../源码解读/01-模块地图与行为路由.md) 的「Win32 几何实测读数」，本节只写流程与判据。
 
 1. **定形态参数**：`create_window(..., frameless=True, shadow=False, min_size=(40, 40))`。`min_size` 缺省 (200, 100) 会咬住细条，必须先显式覆盖。
 2. **取句柄**：`before_show` 后用 `window.native.Handle.ToInt32()`；ctypes 调用传 `c_void_p(hwnd)`，GDI 句柄 `restype=c_ssize_t`。
@@ -218,7 +298,7 @@ window = webview.create_window('App', url, frameless=True, easy_drag=False)
 > 判定顺序（前一阶段产出是后一阶段输入）：
 
 1. **页面侧铺遮罩**：`#bootCover` + CSS 变量 `--boot-pct`；形态分档用**纯 CSS 媒体查询**，不要在 JS 里读窗口宽度判断形态（读到的时机与 DPI 域都不稳）。
-2. **Python 侧立就绪门**：`_ready=False`；`window.events.loaded` 里置真并投递 `__bootDone()`。所有 `pywebview.api.*` 调用必须等前端 `pywebviewready`（见 [02 JS↔Python 桥接](02-js-python-bridge.md)）。
+2. **Python 侧立就绪门**：`_ready=False`；`window.events.loaded` 里置真并投递 `__bootDone()`。所有 `pywebview.api.*` 调用必须等前端 `pywebviewready`（见 [02 JS↔Python 桥接](01-桥接与求值.md)）。
 3. **装看门狗**：`threading.Timer(timeout, ...)`，超时视为链路断，用 `window.run_js('window.__bootDone && window.__bootDone()')` 兜底——**投递而不求值**。
 4. **前端收起**：`__bootDone()` 内部按 `MIN_DISPLAY - (performance.now() - T0)` 补时，再给遮罩加 `.done` 淡出；既避免闪白，也避免永久转圈。
 5. **实测两条路径**：人为让页面不调用 `__bootDone` 验兜底；正常调用时确认 `api` 被调用且看门狗未触发。本机 6.2.1 两条路径均通过（兜底触发后遮罩收起、正常路径未走兜底）。

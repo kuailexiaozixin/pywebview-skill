@@ -4,20 +4,20 @@
 
 ## 第一部分：总索引与学习路径
 
-本目录收录 pywebview 应用/框架与驱动**运行中**窗口的 AI 工具 [pywebview-mcp](../pywebview-mcp/) 的解读，覆盖 pywebview 从入门到高级的全部功能面。除 [PPX](../PPX/) 为**手工策展摘录**（其上游仓库内嵌恶意 dropper，仅取干净的 `ppx_py` 框架包、**不随** `../scripts/sync_upstream.py` 同步）外，其余均为上游完整快照（可 `../scripts/sync_upstream.py` 同步更新），保持应用可运行状态。
+本目录收录 pywebview 应用/框架与驱动**运行中**窗口的 AI 工具 [pywebview-mcp](../开源社区案例/pywebview-mcp/) 的解读，覆盖 pywebview 从入门到高级的全部功能面。除 [PPX](../开源社区案例/PPX/) 为**手工策展摘录**（其上游仓库内嵌恶意 dropper，仅取干净的 `ppx_py` 框架包、**不随** `../scripts/sync_upstream.py` 同步）外，其余均为上游完整快照（可 `../scripts/sync_upstream.py` 同步更新），保持应用可运行状态。
 
 ## 示例总览与逐篇解读
 
 每个示例都有一篇独立的深度解读（即本目录 01–08）——从"架构总览、核心机制链（源码符号级）、设计思想与原则、pywebview API 精解、可借鉴实践、局限批判、文件索引"多维展开；共性模式见[本篇第二部分](#第二部分共性模式与横切主题)。按学习顺序阅读：
 
-1. **[pywebview-react-boilerplate](01-react-boilerplate.md)** — 入门基准：最小双向通信闭环，`@set_interval` + state 同步 + React Hook 消费（`create_window(js_api)`、`events.loaded`）｜项目 [README](../pywebview-react-boilerplate/README.md)
-2. **[WatermarkRemover-AI](02-watermark-remover-ai.md)** — 单窗口完整生命周期：隐藏起窗 → 模型异步准备 → AI 子进程 → 流式进度/日志推送 → 可取消 → 关窗清理｜项目 [README](../WatermarkRemover-AI/README.md)
-3. **[AutoRewarder](03-autorewarder.md)** — 多窗口 + 关闭到托盘 + 窗口复用 + GUI/headless 双入口（`events.closing`→False、`webview.windows`）｜项目 [README](../AutoRewarder/README.md)
-4. **[StellarHub](04-stellarhub.md)** — 生产级：三类窗口 + `evaluate_js` 有序防冻结引擎 + Win32/CoreWebView2 逃逸 + splash 跨进程 handoff + 单实例｜项目 [README](../StellarHub/README.md)
-5. **[KLinePlayground](05-kline-playground.md)** — Flask 前后端分离（纯窗口壳）+ 健康门控 + WebView2 运行时离线分发｜项目 [README](../KLinePlayground/README.md)
-6. **[littodoo](06-littodoo.md)** — 无边框置顶 widget + JSON 消息桥 + C# 原生 helper 扩展（pin/拖拖/外观）｜项目 [README](../littodoo/README.md)
+1. **[pywebview-react-boilerplate](01-react-boilerplate.md)** — 入门基准：最小双向通信闭环，`@set_interval` + state 同步 + React Hook 消费（`create_window(js_api)`、`events.loaded`）｜项目 [README](../开源社区案例/pywebview-react-boilerplate/README.md)
+2. **[WatermarkRemover-AI](02-watermark-remover-ai.md)** — 单窗口完整生命周期：隐藏起窗 → 模型异步准备 → AI 子进程 → 流式进度/日志推送 → 可取消 → 关窗清理｜项目 [README](../开源社区案例/WatermarkRemover-AI/README.md)
+3. **[AutoRewarder](03-autorewarder.md)** — 多窗口 + 关闭到托盘 + 窗口复用 + GUI/headless 双入口（`events.closing`→False、`webview.windows`）｜项目 [README](../开源社区案例/AutoRewarder/README.md)
+4. **[StellarHub](04-stellarhub.md)** — 生产级：三类窗口 + `evaluate_js` 有序防冻结引擎 + Win32/CoreWebView2 逃逸 + splash 跨进程 handoff + 单实例｜项目 [README](../开源社区案例/StellarHub/README.md)
+5. **[KLinePlayground](05-kline-playground.md)** — Flask 前后端分离（纯窗口壳）+ 健康门控 + WebView2 运行时离线分发｜项目 [README](../开源社区案例/KLinePlayground/README.md)
+6. **[littodoo](06-littodoo.md)** — 无边框置顶 widget + JSON 消息桥 + C# 原生 helper 扩展（pin/拖拖/外观）｜项目 [README](../开源社区案例/littodoo/README.md)
 7. **[PPX](07-ppx.md)** — 手工策展：把 pywebview 包成三平台客户端生成框架；单 RPC 门 + 命名空间注册 + async 适配 + OS 锁单实例（含上游 dropper 安全说明）
-8. **[pywebview-mcp](08-pywebview-mcp.md)** — 唯一非应用条目：零改源码注入，从外部驱动/截图运行中窗口（HTTP 桥 + 渲染器 CDP 双通道）｜项目 [README](../pywebview-mcp/README.md)
+8. **[pywebview-mcp](08-pywebview-mcp.md)** — 唯一非应用条目：零改源码注入，从外部驱动/截图运行中窗口（HTTP 桥 + 渲染器 CDP 双通道）｜项目 [README](../开源社区案例/pywebview-mcp/README.md)
 9. **[内置 Playwright 自指自动化](09-内置Playwright自指自动化.md)** — 跨三技能专题：Playwright 套 pywebview 壳 + PyInstaller/Inno 打包后，内置 Playwright 经 CDP 驱动宿主自身（通道/端点/打包三问 + 实测 + 实施工作流）
 
 > 快速选型：想看**最小可运行**读第 1 篇；想看**长任务 + 推送**读第 2 篇；**多窗口/托盘**读第 3 篇；**生产级线程安全与原生逃逸**读第 4 篇；**纯壳 + 后端分离**读第 5 篇；**widget + 原生扩展**读第 6 篇；**框架化/桥设计**读第 7 篇；**运行时验证工具**读第 8 篇；**内置 Playwright 自指自动化宿主（含打包分发）**读第 9 篇。
@@ -40,104 +40,104 @@
 
 | 参数 | 示例位置 |
 |---|---|
-| `title, url` (基本) | [pywebview-react-boilerplate/src/index.py](../pywebview-react-boilerplate/src/index.py) 的 `__main__` 块 |
-| `js_api=Api()` (双向桥) | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `main()` 函数；[AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py) 的 `main()` 函数 |
-| `min_size=(w, h)` | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `main()` 函数 |
-| `background_color='#hex'` | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `main()` 函数；[AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py) 的 `main()` 函数 |
-| `hidden=True` (延迟显示) | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `main()` 函数 |
-| `resizable=False` | [AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py) 的 `main()` 函数 |
-| `frameless=True, easy_drag=False, shadow=True` | [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py) 的 `create_main_window()` 函数 |
-| `url="http://127.0.0.1:port/"` (本地 Flask 服务作源) | [KLinePlayground/webview_app/main_pywebview.py](../KLinePlayground/webview_app/main_pywebview.py) 的 `main()` 函数 |
-| `frameless=True, on_top=True, easy_drag=True` (无边框置顶 widget) | [littodoo/windows/todo.py](../littodoo/windows/todo.py) 的 `_kw` 窗口参数字典 |
-| `全参数（含 on_top/confirm_close/fullscreen/min_size）` | [PPX/ppx_py/application.py](../PPX/ppx_py/application.py) 的 `create_window` 封装（详见[解读第 7 篇](07-ppx.md)） |
+| `title, url` (基本) | [pywebview-react-boilerplate/src/index.py](../开源社区案例/pywebview-react-boilerplate/src/index.py) 的 `__main__` 块 |
+| `js_api=Api()` (双向桥) | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `main()` 函数；[AutoRewarder/AutoRewarder.py](../开源社区案例/AutoRewarder/AutoRewarder.py) 的 `main()` 函数 |
+| `min_size=(w, h)` | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `main()` 函数 |
+| `background_color='#hex'` | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `main()` 函数；[AutoRewarder/AutoRewarder.py](../开源社区案例/AutoRewarder/AutoRewarder.py) 的 `main()` 函数 |
+| `hidden=True` (延迟显示) | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `main()` 函数 |
+| `resizable=False` | [AutoRewarder/AutoRewarder.py](../开源社区案例/AutoRewarder/AutoRewarder.py) 的 `main()` 函数 |
+| `frameless=True, easy_drag=False, shadow=True` | [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py) 的 `create_main_window()` 函数 |
+| `url="http://127.0.0.1:port/"` (本地 Flask 服务作源) | [KLinePlayground/webview_app/main_pywebview.py](../开源社区案例/KLinePlayground/webview_app/main_pywebview.py) 的 `main()` 函数 |
+| `frameless=True, on_top=True, easy_drag=True` (无边框置顶 widget) | [littodoo/windows/todo.py](../开源社区案例/littodoo/windows/todo.py) 的 `_kw` 窗口参数字典 |
+| `全参数（含 on_top/confirm_close/fullscreen/min_size）` | [PPX/ppx_py/application.py](../开源社区案例/PPX/ppx_py/application.py) 的 `create_window` 封装（详见[解读第 7 篇](07-ppx.md)） |
 
 ### 应用启动 `webview.start`
 
 | 参数 | 示例位置 |
 |---|---|
-| `start(func, args)` (启动前钩子) | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `main()` 函数 |
-| `http_server=True, http_port=N` | [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py) 的 `launch()`；[WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) |
-| `gui="edgechromium"` (指定 WebView2) | [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py) 的 `launch()` |
-| `gui="qt"` (Qt 后端) | [AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py)；[WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) |
-| `gui="cef"` (旧 CEF 后端，6.x 已退役) | [PPX/ppx_py/application.py](../PPX/ppx_py/application.py) 的 `run()` |
-| `debug=True` | [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py) 的 `launch()` |
-| `icon=path` | [AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py) 的 `main()` |
-| `private_mode/storage_path` | [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py) 的 `launch()` |
-| `start(func=on_loaded)` (就绪后初始化) | [littodoo/windows/todo.py](../littodoo/windows/todo.py) 的 `on_loaded()` |
+| `start(func, args)` (启动前钩子) | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `main()` 函数 |
+| `http_server=True, http_port=N` | [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py) 的 `launch()`；[WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) |
+| `gui="edgechromium"` (指定 WebView2) | [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py) 的 `launch()` |
+| `gui="qt"` (Qt 后端) | [AutoRewarder/AutoRewarder.py](../开源社区案例/AutoRewarder/AutoRewarder.py)；[WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) |
+| `gui="cef"` (旧 CEF 后端，6.x 已退役) | [PPX/ppx_py/application.py](../开源社区案例/PPX/ppx_py/application.py) 的 `run()` |
+| `debug=True` | [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py) 的 `launch()` |
+| `icon=path` | [AutoRewarder/AutoRewarder.py](../开源社区案例/AutoRewarder/AutoRewarder.py) 的 `main()` |
+| `private_mode/storage_path` | [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py) 的 `launch()` |
+| `start(func=on_loaded)` (就绪后初始化) | [littodoo/windows/todo.py](../开源社区案例/littodoo/windows/todo.py) 的 `on_loaded()` |
 
 ### JS↔Python 桥接 (`js_api`)
 
 | 模式 | 示例位置 |
 |---|---|
-| **Python 定义类 → JS 调用** | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `Api`（15 方法）；[AutoRewarder/src/api.py](../AutoRewarder/src/api.py) 的 `Api`（40+ 方法） |
-| **JS 侧桥接初始化** `pywebviewready` + 轮询 fallback | [WatermarkRemover-AI/ui/index.html](../WatermarkRemover-AI/ui/index.html)；[pywebview-react-boilerplate/src/hooks/pythonBridge.js](../pywebview-react-boilerplate/src/hooks/pythonBridge.js) |
-| **Python→JS 推送** `evaluate_js` | [AutoRewarder/src/api.py](../AutoRewarder/src/api.py) 的 `update_log()`；[StellarHub/stellarhub/api/engine_api.py](../StellarHub/stellarhub/api/engine_api.py) 的 `_js()` |
-| **Python→JS CustomEvent** | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `_push_*()` |
-| **单 RPC 门 + 命名空间注册** | [PPX/ppx_py/bridge.py](../PPX/ppx_py/bridge.py) 的 `Bridge.call` / `@api_method`（详见[解读第 7 篇](07-ppx.md)） |
-| **JSON 消息桥** | [littodoo/windows/todo.py](../littodoo/windows/todo.py) 的 `Api.msg(raw)` |
+| **Python 定义类 → JS 调用** | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `Api`（15 方法）；[AutoRewarder/src/api.py](../开源社区案例/AutoRewarder/src/api.py) 的 `Api`（40+ 方法） |
+| **JS 侧桥接初始化** `pywebviewready` + 轮询 fallback | [WatermarkRemover-AI/ui/index.html](../开源社区案例/WatermarkRemover-AI/ui/index.html)；[pywebview-react-boilerplate/src/hooks/pythonBridge.js](../开源社区案例/pywebview-react-boilerplate/src/hooks/pythonBridge.js) |
+| **Python→JS 推送** `evaluate_js` | [AutoRewarder/src/api.py](../开源社区案例/AutoRewarder/src/api.py) 的 `update_log()`；[StellarHub/stellarhub/api/engine_api.py](../开源社区案例/StellarHub/stellarhub/api/engine_api.py) 的 `_js()` |
+| **Python→JS CustomEvent** | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `_push_*()` |
+| **单 RPC 门 + 命名空间注册** | [PPX/ppx_py/bridge.py](../开源社区案例/PPX/ppx_py/bridge.py) 的 `Bridge.call` / `@api_method`（详见[解读第 7 篇](07-ppx.md)） |
+| **JSON 消息桥** | [littodoo/windows/todo.py](../开源社区案例/littodoo/windows/todo.py) 的 `Api.msg(raw)` |
 
 ### 事件系统 `window.events.*`
 
 | 事件 | 示例位置 |
 |---|---|
-| `events.loaded` | [pywebview-react-boilerplate/src/index.py](../pywebview-react-boilerplate/src/index.py)；[StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py) |
-| `events.closing`（返回 False 取消） | [AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py) 的 `on_closing`（托盘） |
-| `events.closed`（销毁后清理） | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `api._close`；[AutoRewarder](../AutoRewarder/AutoRewarder.py) |
-| `events.shown` | [littodoo/windows/todo.py](../littodoo/windows/todo.py) 的 `shown.wait()`；[StellarHub](../StellarHub/stellarhub/app.py) |
-| 全事件集（minimized/restored/maximized/shown/...） | [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py) |
+| `events.loaded` | [pywebview-react-boilerplate/src/index.py](../开源社区案例/pywebview-react-boilerplate/src/index.py)；[StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py) |
+| `events.closing`（返回 False 取消） | [AutoRewarder/AutoRewarder.py](../开源社区案例/AutoRewarder/AutoRewarder.py) 的 `on_closing`（托盘） |
+| `events.closed`（销毁后清理） | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `api._close`；[AutoRewarder](../开源社区案例/AutoRewarder/AutoRewarder.py) |
+| `events.shown` | [littodoo/windows/todo.py](../开源社区案例/littodoo/windows/todo.py) 的 `shown.wait()`；[StellarHub](../开源社区案例/StellarHub/stellarhub/app.py) |
+| 全事件集（minimized/restored/maximized/shown/...） | [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py) |
 
 ### 窗口管理操作
 
 | 操作 | 示例位置 |
 |---|---|
-| `webview.windows` 全局列表 | [AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py) 的 `_destroy_secondary_windows` |
-| 窗口复用 `load_url` + `show` | [AutoRewarder/src/api.py](../AutoRewarder/src/api.py) 的 `_reuse_window` |
-| `hide()` / `show()` | [AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py) 托盘路径 |
-| `destroy()` | [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py)；[littodoo](../littodoo/windows/todo.py) |
-| `resize(fix_point=FixPoint.NORTH)` | [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py) |
-| 运行中改属性 `on_top/transparent` | [littodoo/windows/todo.py](../littodoo/windows/todo.py) |
+| `webview.windows` 全局列表 | [AutoRewarder/AutoRewarder.py](../开源社区案例/AutoRewarder/AutoRewarder.py) 的 `_destroy_secondary_windows` |
+| 窗口复用 `load_url` + `show` | [AutoRewarder/src/api.py](../开源社区案例/AutoRewarder/src/api.py) 的 `_reuse_window` |
+| `hide()` / `show()` | [AutoRewarder/AutoRewarder.py](../开源社区案例/AutoRewarder/AutoRewarder.py) 托盘路径 |
+| `destroy()` | [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py)；[littodoo](../开源社区案例/littodoo/windows/todo.py) |
+| `resize(fix_point=FixPoint.NORTH)` | [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py) |
+| 运行中改属性 `on_top/transparent` | [littodoo/windows/todo.py](../开源社区案例/littodoo/windows/todo.py) |
 
 ### 文件对话框 `create_file_dialog`
 
 | 用法 | 示例位置 |
 |---|---|
-| `FileDialog.OPEN` / `FOLDER` + `file_types` | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `browse_file`/`browse_folder` |
-| `SAVE_DIALOG` + 取消处理 | [pywebview-react-boilerplate/src/index.py](../pywebview-react-boilerplate/src/index.py) 的 `save_content` |
+| `FileDialog.OPEN` / `FOLDER` + `file_types` | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `browse_file`/`browse_folder` |
+| `SAVE_DIALOG` + 取消处理 | [pywebview-react-boilerplate/src/index.py](../开源社区案例/pywebview-react-boilerplate/src/index.py) 的 `save_content` |
 
 ### 多窗口架构
 
 | 形态 | 示例位置 |
 |---|---|
-| 4 窗口共享一个 Api | [AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py) |
-| 三类窗口 + 独立 js_api 模块 + splash handoff | [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py)（详见[解读第 4 篇](04-stellarhub.md)） |
+| 4 窗口共享一个 Api | [AutoRewarder/AutoRewarder.py](../开源社区案例/AutoRewarder/AutoRewarder.py) |
+| 三类窗口 + 独立 js_api 模块 + splash handoff | [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py)（详见[解读第 4 篇](04-stellarhub.md)） |
 
 ### 平台与后端选择
 
 | 维度 | 示例位置 |
 |---|---|
-| 按 `sys.platform` 选 extra | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py)；[requirements.txt](../WatermarkRemover-AI/requirements.txt) |
-| `gui="edgechromium"` + CoreWebView2 逃逸 | [StellarHub/stellarhub/winmgr.py](../StellarHub/stellarhub/winmgr.py) |
-| WebView2 运行时离线分发 | [KLinePlayground/installer_source/setup.py](../KLinePlayground/installer_source/setup.py) |
+| 按 `sys.platform` 选 extra | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py)；[requirements.txt](../开源社区案例/WatermarkRemover-AI/requirements.txt) |
+| `gui="edgechromium"` + CoreWebView2 逃逸 | [StellarHub/stellarhub/winmgr.py](../开源社区案例/StellarHub/stellarhub/winmgr.py) |
+| WebView2 运行时离线分发 | [KLinePlayground/installer_source/setup.py](../开源社区案例/KLinePlayground/installer_source/setup.py) |
 
 ### 高级/逃逸模式
 
 | 手法 | 示例位置 |
 |---|---|
-| Win32/DWM/CoreWebView2 逃逸（圆角/权限/内存/触摸键盘） | [StellarHub/stellarhub/winmgr.py](../StellarHub/stellarhub/winmgr.py) |
-| frameless 自定义 chrome（原生移动/缩放/贴靠） | [StellarHub/stellarhub/chrome.py](../StellarHub/stellarhub/chrome.py) |
-| C# 原生 helper 扩展（pin/drag/外观） | [littodoo/windows/windows_integration.py](../littodoo/windows/windows_integration.py) |
-| 单实例（命名互斥 / OS 文件锁） | [StellarHub/stellarhub/instance.py](../StellarHub/stellarhub/instance.py)；[PPX/ppx_py/instance.py](../PPX/ppx_py/instance.py) |
-| 窗口标题作跨进程 IPC | [StellarHub/stellarhub/splash.py](../StellarHub/stellarhub/splash.py) 的 `handoff_title`/`parse_handoff` |
+| Win32/DWM/CoreWebView2 逃逸（圆角/权限/内存/触摸键盘） | [StellarHub/stellarhub/winmgr.py](../开源社区案例/StellarHub/stellarhub/winmgr.py) |
+| frameless 自定义 chrome（原生移动/缩放/贴靠） | [StellarHub/stellarhub/chrome.py](../开源社区案例/StellarHub/stellarhub/chrome.py) |
+| C# 原生 helper 扩展（pin/drag/外观） | [littodoo/windows/windows_integration.py](../开源社区案例/littodoo/windows/windows_integration.py) |
+| 单实例（命名互斥 / OS 文件锁） | [StellarHub/stellarhub/instance.py](../开源社区案例/StellarHub/stellarhub/instance.py)；[PPX/ppx_py/instance.py](../开源社区案例/PPX/ppx_py/instance.py) |
+| 窗口标题作跨进程 IPC | [StellarHub/stellarhub/splash.py](../开源社区案例/StellarHub/stellarhub/splash.py) 的 `handoff_title`/`parse_handoff` |
 
 ### 运行时验证 / 外部驱动（pywebview-mcp，MCP）
 
 | 能力 | 示例位置 |
 |---|---|
-| 零改源码注入（隔离 PYTHONPATH + monkey-patch） | [pywebview-mcp/pywebview_mcp/launch.py](../pywebview-mcp/pywebview_mcp/launch.py) |
-| HTTP 桥 + evaluate_js / call_api / 日志捕获 | [pywebview-mcp/pywebview_mcp/bridge.py](../pywebview-mcp/pywebview_mcp/bridge.py) |
-| CDP 截图 + WebView2 CDP flag | [pywebview-mcp/pywebview_mcp/cdp.py](../pywebview-mcp/pywebview_mcp/cdp.py) + [cdp_env.py](../pywebview-mcp/pywebview_mcp/cdp_env.py)（详见[解读第 8 篇](08-pywebview-mcp.md)） |
+| 零改源码注入（隔离 PYTHONPATH + monkey-patch） | [pywebview-mcp/pywebview_mcp/launch.py](../开源社区案例/pywebview-mcp/pywebview_mcp/launch.py) |
+| HTTP 桥 + evaluate_js / call_api / 日志捕获 | [pywebview-mcp/pywebview_mcp/bridge.py](../开源社区案例/pywebview-mcp/pywebview_mcp/bridge.py) |
+| CDP 截图 + WebView2 CDP flag | [pywebview-mcp/pywebview_mcp/cdp.py](../开源社区案例/pywebview-mcp/pywebview_mcp/cdp.py) + [cdp_env.py](../开源社区案例/pywebview-mcp/pywebview_mcp/cdp_env.py)（详见[解读第 8 篇](08-pywebview-mcp.md)） |
 
-> **CDP 能力面**（跨项目抽象）：Chromium 系（WebView2/Qt）的 DevTools 协议用于「补平台未实现的能力」，本例走「外部开端口 + websocket 接管」一条路；注意 F12/`debug=True` 只开 DevTools 界面、不等于暴露 CDP 端口。官方三种用法的完整分类与辨析见[解读第 8 篇](08-pywebview-mcp.md) 与 [WebView2 官方 CDP 文档](../../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)。
+> **CDP 能力面**（跨项目抽象）：Chromium 系（WebView2/Qt）的 DevTools 协议用于「补平台未实现的能力」，本例走「外部开端口 + websocket 接管」一条路；注意 F12/`debug=True` 只开 DevTools 界面、不等于暴露 CDP 端口。官方三种用法的完整分类与辨析见[解读第 8 篇](08-pywebview-mcp.md) 与 [WebView2 官方 CDP 文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)。
 
 ---
 
@@ -151,7 +151,7 @@ window = webview.create_window("标题", "index.html", js_api=MyApi())
 webview.start()
 ```
 
-完整示例见 [pywebview-react-boilerplate/src/index.py](../pywebview-react-boilerplate/src/index.py)。
+完整示例见 [pywebview-react-boilerplate/src/index.py](../开源社区案例/pywebview-react-boilerplate/src/index.py)。
 
 ### JS 侧调用 Python
 
@@ -161,7 +161,7 @@ window.addEventListener('pywebviewready', () => {
 });
 ```
 
-示例: [WatermarkRemover-AI/ui/index.html](../WatermarkRemover-AI/ui/index.html)、[StellarHub/stellarhub/ui/js/core.js](../StellarHub/stellarhub/ui/js/core.js)
+示例: [WatermarkRemover-AI/ui/index.html](../开源社区案例/WatermarkRemover-AI/ui/index.html)、[StellarHub/stellarhub/ui/js/core.js](../开源社区案例/StellarHub/stellarhub/ui/js/core.js)
 
 ### Python 侧调用 JS
 
@@ -169,7 +169,7 @@ window.addEventListener('pywebviewready', () => {
 window.evaluate_js("someJsFunction(arg)")
 ```
 
-示例: [AutoRewarder/src/api.py](../AutoRewarder/src/api.py)（~15 处）、[StellarHub/stellarhub/jssender.py](../StellarHub/stellarhub/jssender.py)（线程安全版）
+示例: [AutoRewarder/src/api.py](../开源社区案例/AutoRewarder/src/api.py)（~15 处）、[StellarHub/stellarhub/jssender.py](../开源社区案例/StellarHub/stellarhub/jssender.py)（线程安全版）
 
 ### 事件订阅
 
@@ -179,7 +179,7 @@ window.events.closed += on_closed     # 窗口已销毁
 window.events.loaded += on_loaded     # 页面加载完成
 ```
 
-示例: [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py)（全量订阅）、[AutoRewarder/AutoRewarder.py](../AutoRewarder/AutoRewarder.py)（closing→托盘）
+示例: [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py)（全量订阅）、[AutoRewarder/AutoRewarder.py](../开源社区案例/AutoRewarder/AutoRewarder.py)（closing→托盘）
 
 ### 跨平台 pywebview 后端选择
 
@@ -189,7 +189,7 @@ window.events.loaded += on_loaded     # 页面加载完成
 | Linux | Qt (PySide6) | `pip install pywebview[qt]` |
 | macOS | Cocoa (默认) | `pip install pywebview` |
 
-参考: [WatermarkRemover-AI/requirements.txt](../WatermarkRemover-AI/requirements.txt)、[StellarHub/requirements.txt](../StellarHub/requirements.txt)
+参考: [WatermarkRemover-AI/requirements.txt](../开源社区案例/WatermarkRemover-AI/requirements.txt)、[StellarHub/requirements.txt](../开源社区案例/StellarHub/requirements.txt)
 
 ---
 
@@ -201,9 +201,9 @@ pywebview 的 GUI 事件循环（Qt / Cocoa / WinForms 的 `exec()` / `run()`）
 
 | 策略 | 示例 | 机制 | 适用场景 |
 |---|---|---|---|
-| **Daemon thread per task + Lock + Stop Event** | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `Api` 类 | `threading.Thread(target=self._run_process, daemon=True)` 启动后台处理；`self._process_lock` 互斥访问进程句柄；`self._stop_requested`（`threading.Event`）让 JS 侧 `stopProcessing()` 调用可以中断 | 单个长任务（AI 推理）需要可取消 |
-| **Dedicated ordered thread pool (per window)** | [StellarHub/stellarhub/jssender.py](../StellarHub/stellarhub/jssender.py) 的 `JsSender` 类 | 每窗口一个 daemon 线程 + `threading.Condition` 有界队列；每次 `evaluate_js` 设 `self._since` 计时，超时未返回则标记冻结、跳过该 call | 大量 `evaluate_js` 调用需要有序 + 不阻塞 UI 线程 |
-| **多锁分离 + background thread** | [AutoRewarder/src/api.py](../AutoRewarder/src/api.py) 的 `Api` 类 | `self._run_lock`（搜索执行）、`self._balance_lock`（账户操作）分离互斥域；`self._stop_event` 统一停止信号；`threading.Thread(target=self.load_driver_in_background, daemon=True)` 后台加载 Selenium driver | 多个并发操作各有独立互斥范围 |
+| **Daemon thread per task + Lock + Stop Event** | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `Api` 类 | `threading.Thread(target=self._run_process, daemon=True)` 启动后台处理；`self._process_lock` 互斥访问进程句柄；`self._stop_requested`（`threading.Event`）让 JS 侧 `stopProcessing()` 调用可以中断 | 单个长任务（AI 推理）需要可取消 |
+| **Dedicated ordered thread pool (per window)** | [StellarHub/stellarhub/jssender.py](../开源社区案例/StellarHub/stellarhub/jssender.py) 的 `JsSender` 类 | 每窗口一个 daemon 线程 + `threading.Condition` 有界队列；每次 `evaluate_js` 设 `self._since` 计时，超时未返回则标记冻结、跳过该 call | 大量 `evaluate_js` 调用需要有序 + 不阻塞 UI 线程 |
+| **多锁分离 + background thread** | [AutoRewarder/src/api.py](../开源社区案例/AutoRewarder/src/api.py) 的 `Api` 类 | `self._run_lock`（搜索执行）、`self._balance_lock`（账户操作）分离互斥域；`self._stop_event` 统一停止信号；`threading.Thread(target=self.load_driver_in_background, daemon=True)` 后台加载 Selenium driver | 多个并发操作各有独立互斥范围 |
 
 **设计原则**: 阻塞操作永远不在 js_api 方法的调用线程上执行。js_api 方法应快速返回（启动后台线程后立即返回确认），结果通过 `evaluate_js` 推送回 JS 侧。
 
@@ -215,10 +215,10 @@ pywebview 的 GUI 事件循环（Qt / Cocoa / WinForms 的 `exec()` / `run()`）
 
 | 模式 | 方向 | 机制 | 典型用途 | 示例 |
 |---|---|---|---|---|
-| **Pull (JS→Python)** | JS 主动调用 | `await window.pywebview.api.method(args)` → Python 返回值自动序列化回 JS | 用户操作触发后端 | [WatermarkRemover-AI/ui/index.html](../WatermarkRemover-AI/ui/index.html) 的 `pywebview.api.startProcessing()` |
-| **Push (Python→JS)** | Python 主动调用 | `window.evaluate_js("jsFunc(arg)")` | 后台任务进度更新、状态变更通知 | [AutoRewarder/src/api.py](../AutoRewarder/src/api.py) 的 `update_log()` |
-| **Event (Python→JS via CustomEvent)** | Python 主动，解耦 | `window.evaluate_js("document.dispatchEvent(new CustomEvent('name', {detail})))` → JS `addEventListener` | 多订阅者（进度条 + 日志 + 按钮同时响应一次完成事件） | [WatermarkRemover-AI/remwmgui.py](../WatermarkRemover-AI/remwmgui.py) 的 `pywebview-progress`/`log`/`complete` |
-| **State subscription (Python→JS)** | Python 主动，持续 | `window.state.key = value` → JS `addEventListener('change', handler)` | 高频小更新（计时器、进度） | [pywebview-react-boilerplate/src/index.py](../pywebview-react-boilerplate/src/index.py) 的 `@set_interval(1)` |
+| **Pull (JS→Python)** | JS 主动调用 | `await window.pywebview.api.method(args)` → Python 返回值自动序列化回 JS | 用户操作触发后端 | [WatermarkRemover-AI/ui/index.html](../开源社区案例/WatermarkRemover-AI/ui/index.html) 的 `pywebview.api.startProcessing()` |
+| **Push (Python→JS)** | Python 主动调用 | `window.evaluate_js("jsFunc(arg)")` | 后台任务进度更新、状态变更通知 | [AutoRewarder/src/api.py](../开源社区案例/AutoRewarder/src/api.py) 的 `update_log()` |
+| **Event (Python→JS via CustomEvent)** | Python 主动，解耦 | `window.evaluate_js("document.dispatchEvent(new CustomEvent('name', {detail})))` → JS `addEventListener` | 多订阅者（进度条 + 日志 + 按钮同时响应一次完成事件） | [WatermarkRemover-AI/remwmgui.py](../开源社区案例/WatermarkRemover-AI/remwmgui.py) 的 `pywebview-progress`/`log`/`complete` |
+| **State subscription (Python→JS)** | Python 主动，持续 | `window.state.key = value` → JS `addEventListener('change', handler)` | 高频小更新（计时器、进度） | [pywebview-react-boilerplate/src/index.py](../开源社区案例/pywebview-react-boilerplate/src/index.py) 的 `@set_interval(1)` |
 
 **选型判据**:
 - 用户操作触发 → **Pull**（JS 发起，Python 响应）
@@ -257,12 +257,12 @@ pywebview 的 GUI 事件循环（Qt / Cocoa / WinForms 的 `exec()` / `run()`）
 
 | 示例 | 打包文件 | 要点 |
 |---|---|---|
-| [pywebview-react-boilerplate](../pywebview-react-boilerplate/build-windows.spec) | `build-windows.spec` / `build-linux.spec` / `build-macos.py` | 按平台分文件；`--add-data` 打包 React 产物 |
-| [AutoRewarder](../AutoRewarder/AutoRewarder.spec) | `AutoRewarder.spec` + `_Portable.spec` | 标准版 + 便携版；`--collect-all selenium` |
-| [StellarHub](../StellarHub/packaging/) | Inno Setup + PyInstaller | 完整安装器 + 便携版；Inno 脚本处理 WebView2 runtime 检查 |
-| [KLinePlayground](../KLinePlayground/installer_source/) | `setup.py` + `Installer.spec` + 捆绑 `MicrosoftEdgeWebview2Setup.exe` | 应用连同运行时一起分发 |
+| [pywebview-react-boilerplate](../开源社区案例/pywebview-react-boilerplate/build-windows.spec) | `build-windows.spec` / `build-linux.spec` / `build-macos.py` | 按平台分文件；`--add-data` 打包 React 产物 |
+| [AutoRewarder](../开源社区案例/AutoRewarder/AutoRewarder.spec) | `AutoRewarder.spec` + `_Portable.spec` | 标准版 + 便携版；`--collect-all selenium` |
+| [StellarHub](../开源社区案例/StellarHub/packaging/) | Inno Setup + PyInstaller | 完整安装器 + 便携版；Inno 脚本处理 WebView2 runtime 检查 |
+| [KLinePlayground](../开源社区案例/KLinePlayground/installer_source/) | `setup.py` + `Installer.spec` + 捆绑 `MicrosoftEdgeWebview2Setup.exe` | 应用连同运行时一起分发 |
 
-**路径解析模式**: `getattr(sys, "frozen", False)` → `sys._MEIPASS` 是 PyInstaller 解包根目录；开发态用 `__file__` 目录。[StellarHub/stellarhub/config.py](../StellarHub/stellarhub/config.py) 的 `UI_DIR`/`WEB_DIR` 按 `sys.frozen` 分叉。
+**路径解析模式**: `getattr(sys, "frozen", False)` → `sys._MEIPASS` 是 PyInstaller 解包根目录；开发态用 `__file__` 目录。[StellarHub/stellarhub/config.py](../开源社区案例/StellarHub/stellarhub/config.py) 的 `UI_DIR`/`WEB_DIR` 按 `sys.frozen` 分叉。
 
 ---
 
@@ -272,15 +272,15 @@ pywebview 的 GUI 事件循环（Qt / Cocoa / WinForms 的 `exec()` / `run()`）
 
 ### 1. js_api 作为 Controller（单一入口）
 
-每个示例的 Python 侧有且仅有一个类被传入 `js_api=`——这是 JS 与 Python 之间**唯一的通信通道**。简单场景一个类就够（[WatermarkRemover-AI](02-watermark-remover-ai.md) 15 方法）；复杂场景拆多个文件但共享一个实例（[StellarHub/stellarhub/api/](../StellarHub/stellarhub/api/) 5 模块聚合）。
+每个示例的 Python 侧有且仅有一个类被传入 `js_api=`——这是 JS 与 Python 之间**唯一的通信通道**。简单场景一个类就够（[WatermarkRemover-AI](02-watermark-remover-ai.md) 15 方法）；复杂场景拆多个文件但共享一个实例（[StellarHub/stellarhub/api/](../开源社区案例/StellarHub/stellarhub/api/) 5 模块聚合）。
 
 ### 2. 窗口生命周期归入口点所有
 
-`create_window`/`start` 只在入口文件中。js_api 通过 `self._window` 操作已有窗口，不在方法内创建主窗口。子窗口按需创建是例外（[AutoRewarder/src/api.py](../AutoRewarder/src/api.py)）。
+`create_window`/`start` 只在入口文件中。js_api 通过 `self._window` 操作已有窗口，不在方法内创建主窗口。子窗口按需创建是例外（[AutoRewarder/src/api.py](../开源社区案例/AutoRewarder/src/api.py)）。
 
 ### 3. 优雅降级（Headless 路径）
 
-核心业务逻辑不依赖 GUI 框架，pywebview 只是"展示层"。[AutoRewarder](../AutoRewarder/AutoRewarder.py) 的 `--headless` 完全不加载 pywebview；[WatermarkRemover-AI/remwm.py](../WatermarkRemover-AI/remwm.py) 是纯 CLI 伴生文件。
+核心业务逻辑不依赖 GUI 框架，pywebview 只是"展示层"。[AutoRewarder](../开源社区案例/AutoRewarder/AutoRewarder.py) 的 `--headless` 完全不加载 pywebview；[WatermarkRemover-AI/remwm.py](../开源社区案例/WatermarkRemover-AI/remwm.py) 是纯 CLI 伴生文件。
 
 ### 4. 职责分离按关注点切模块（StellarHub 模式）
 
@@ -309,9 +309,9 @@ View (HTML/JS/React) → Bridge (js_api/evaluate_js/events) → Controller/组�
 
 | 手段 | 示例位置 | 用法 |
 |---|---|---|
-| `webview.start(debug=True)` 打开 DevTools | [StellarHub/stellarhub/app.py](../StellarHub/stellarhub/app.py) | F12 调试 JS 侧桥接 |
-| 独立桥接验证脚本 | [WatermarkRemover-AI/scripts/check_webview.py](../WatermarkRemover-AI/scripts/check_webview.py) | `create_window(html=..., js_api=Bridge())` + `evaluate_js` 测 `ping()` 往返 |
-| 上游完整测试套件 | [pywebview/tests/](../../pywebview/tests/) | 按 API 分类的单元测试 |
+| `webview.start(debug=True)` 打开 DevTools | [StellarHub/stellarhub/app.py](../开源社区案例/StellarHub/stellarhub/app.py) | F12 调试 JS 侧桥接 |
+| 独立桥接验证脚本 | [WatermarkRemover-AI/scripts/check_webview.py](../开源社区案例/WatermarkRemover-AI/scripts/check_webview.py) | `create_window(html=..., js_api=Bridge())` + `evaluate_js` 测 `ping()` 往返 |
+| 上游完整测试套件 | [pywebview/tests/](../pywebview/tests/) | 按 API 分类的单元测试 |
 | 运行时 UI 端到端验证 | [pywebview-mcp](08-pywebview-mcp.md) | 零改源码驱动/截图运行中窗口 |
 
 ---
@@ -320,9 +320,9 @@ View (HTML/JS/React) → Bridge (js_api/evaluate_js/events) → Controller/组�
 
 | 示例 | 格式 | 位置 | 路径分叉 |
 |---|---|---|---|
-| [AutoRewarder](../AutoRewarder/src/config.py) | Python 常量 + 运行时 JSON | `%LOCALAPPDATA%/AutoRewarder`；便携模式 exe 同目录 | `sys.frozen` → 便携路径 |
-| [WatermarkRemover-AI](../WatermarkRemover-AI/remwmgui.py) | YAML（`ui.yml`） | `data_dir()` 平台数据目录 | `data_dir()` 区分 frozen/dev |
-| [StellarHub](../StellarHub/stellarhub/config.py) | JSON + 模块常量 | `%LOCALAPPDATA%/StellarHub` | `FROZEN`→`_MEIPASS`；`PORTABLE`→exe 同目录 |
+| [AutoRewarder](../开源社区案例/AutoRewarder/src/config.py) | Python 常量 + 运行时 JSON | `%LOCALAPPDATA%/AutoRewarder`；便携模式 exe 同目录 | `sys.frozen` → 便携路径 |
+| [WatermarkRemover-AI](../开源社区案例/WatermarkRemover-AI/remwmgui.py) | YAML（`ui.yml`） | `data_dir()` 平台数据目录 | `data_dir()` 区分 frozen/dev |
+| [StellarHub](../开源社区案例/StellarHub/stellarhub/config.py) | JSON + 模块常量 | `%LOCALAPPDATA%/StellarHub` | `FROZEN`→`_MEIPASS`；`PORTABLE`→exe 同目录 |
 
 **原则**: 路径常量集中管理；开发态/打包态分叉只在入口发生一次；用户可写数据放 OS 数据目录，`_MEIPASS` 只读。
 
@@ -342,7 +342,7 @@ pywebview 将 Python 异常序列化为 JS `Error` → `Promise.reject`。**规�
 
 ### JS → Python（JS 侧异常回推）
 
-JS 异常不会自动回传，需 JS 显式调 js_api 方法报告：[StellarHub/stellarhub/ui/js/core.js](../StellarHub/stellarhub/ui/js/core.js) 的 `reportErr` + `unhandledrejection` 全局监听 → Python `log_js_error()` 写日志。**规则**: 生产级应用应加 `unhandledrejection` 监听 + 回推，否则 JS 崩溃对 Python 不可见。
+JS 异常不会自动回传，需 JS 显式调 js_api 方法报告：[StellarHub/stellarhub/ui/js/core.js](../开源社区案例/StellarHub/stellarhub/ui/js/core.js) 的 `reportErr` + `unhandledrejection` 全局监听 → Python `log_js_error()` 写日志。**规则**: 生产级应用应加 `unhandledrejection` 监听 + 回推，否则 JS 崩溃对 Python 不可见。
 
 ### `evaluate_js` 失败
 
