@@ -103,7 +103,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 ## 使用工作流 SOP
 
-> 借鉴本技能 [examples/](examples/) 下的各个条目（应用/框架 + pywebview-mcp 验证工具）与上游源码机制（[CODEMAP.md](CODEMAP.md)）。每阶段标「看哪个示例/文件」作出处；**判据不满足就停在本步解决，不进下一步**。
+整条主线是「需求分析 → 定后端 → 选骨架（含多窗口）→ 一个 js_api Controller → 4 模式选桥 → **投递而不求值** → 收敛安全暴露面 → **自动化测试兜底** → 按 `sys.frozen` 打包并随分发自检 → debug 排障」，下面按这条顺序逐阶段展开，借鉴本技能 [examples/](examples/) 下的各个条目（应用/框架 + pywebview-mcp 验证工具）与上游源码机制（[CODEMAP.md](CODEMAP.md)），每阶段标「看哪个示例/文件」作出处；**判据不满足就停在本步解决，不进下一步**。
 
 ### 阶段 0 · 需求分析（先定「要什么」，驱动后续所有选择）
 
@@ -251,6 +251,4 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 - **`evaluate_js` 卡住**：`closing`/`destroy` 前后别调（窗口销毁时同步等待会挂），用 `run_js`（不取结果）或超时检测兜底（StellarHub）；普通回调里偶发卡 60 秒是 4/5.x 的版本相关坑，6.2.1 实测毫秒级，先用探针计时定性再改架构（见 [02 JS↔Python 桥接](references/02-js-python-bridge.md)）
 
 往深处排障时，先按 [WebView2 开发最佳实践总纲](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/developer-guide.md) 对号入座，再沿 [WebView2 进程模型](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/process-model.md) 与 [平台组件](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/platform-components.md) 理解多进程与 UDF 的关系，遇到版本能力差异查 [SDK/Runtime 版本与特征检测](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/versioning.md) 与 pywebview 的 [版本破坏性变更](pywebview/docs/guide/migration.md)，并顺着 [版本公告索引](pywebview/docs/blog/README.md) 及 [v3](pywebview/docs/blog/pywebview3.md)、[v5](pywebview/docs/blog/pywebview5.md)、[v6](pywebview/docs/blog/pywebview6.md) 核对变化来龙去脉，WebView2 逐版本变更则直接进 `docs/Microsoft Edge WebView2 Runtime/release-notes/` 按 SDK、Runtime 或日期检索，不靠猜；涉及原生细节时按 [Win32 API 约定](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/win32-api-conventions.md)、[窗口化 vs 可视化承载](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/windowed-vs-visual-hosting.md)、[多 profile 支持](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/multi-profile-support.md) 和 [用户数据文件夹位置/生命周期/清理](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/user-data-folder.md) 定位，需要实验性开关或抢先验证新特性时查 [浏览器特性开关](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/webview-features-flags.md)、[设置预览通道](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/set-preview-channel.md) 与 [预发布测试](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/prerelease-testing.md)；若要在底层拦截或改写网络请求，[WebResourceRequested](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/webresourcerequested.md) 明确它是 low-level 最后手段，优先用简单 API，而终端用户侧的高频疑问见 [终端用户 FAQ](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/end-user-faq.md)。若排障到尽头确认缺陷在 pywebview 库本身，则沿 [贡献指南](pywebview/docs/contributing/README.md) 走 [提 bug](pywebview/docs/contributing/bug_reporting.md) 反馈，或从 [库开发](pywebview/docs/contributing/development.md)、[文档贡献](pywebview/docs/contributing/documentation.md)、[发版](pywebview/docs/contributing/release.md) 参与修复与发布，也可通过 [捐赠](pywebview/docs/contributing/donating.md) 支持上游维护，从而让排障闭环回到上游而非停在本机绕过。
-
-**主线**：需求分析 → 定后端 → 选骨架（含多窗口）→ 一个 js_api Controller → 4 模式选桥 → **投递而不求值** → 收敛安全暴露面 → **自动化测试兜底** → 按 `sys.frozen` 打包并随分发自检 → debug 排障。
 
