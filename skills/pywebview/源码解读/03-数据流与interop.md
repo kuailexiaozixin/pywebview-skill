@@ -1,116 +1,21 @@
-# 源码解读 · 数据流与 interop/android
+# 源码解读 · 数据流与跨语言桥接
 
-> 本系列来自上游 pywebview 源码的模块路由与行为不变式（[上游源码](../pywebview/webview/)），按主题分篇；源码级实证与跨模块判据按主题就地融入。
+> 追踪 pywebview 四条核心调用链与 Android 桥接实现（[上游源码](../pywebview/webview/)）。模块定位见 [模块地图与路由](01-模块地图与行为路由.md)，运行时约束见 [不变式与诊断表](02-不变式与诊断表.md)。
 
-## 4. 数据流
+## 核心数据流
 
-### 4.1 `evaluate_js(code)` 调用
+**Python 调 JS（`evaluate_js`）**：`window.py` 的 `evaluate_js()` 构造 `pywebview._invoke('myFunc()', '', '{id}', '{token}')` 字符串，分发到平台后端执行——`edgechromium` 走 `CoreWebView2.ExecuteScriptAsync`，`qt` 走 `page.runJavaScript`，`winforms` 走 `postWebMessage` 与消息循环。JS 执行完调用 `pywebview._return(result, id, token)`，平台后端把消息回传 Python，同步模式以 `threading.Event.wait` 取得返回值，异步模式通过 `callback` 回调。
 
-```
-Python: window.evaluate_js("myFunc()")
-  → window.py: evaluate_js()
-    ├─ @_protected 检查（JS 侧不可调）
-    ├─ 构造 JS 字符串:
-    │   pywebview._invoke('myFunc()', '', '{id}', '{token}')
-    └─ 分发到平台 evaluate_js:
-        edgechromium → webview.CoreWebView2.ExecuteScriptAsync(js_code)
-        qt           → page.runJavaScript(js_code, result_callback)
-        winforms    → webview postWebMessage → 消息循环
-  → JS 侧执行 code
-  → JS: pywebview._return(result, id, token)
-    → 平台后端收到消息 → Python 侧回调
-  → evaluate_js 返回值（同步模式：threading.Event.wait）
-```
+**JS 调 Python（`js_api`）**：`js/api.js` 的 `_createApi()` 生成代理方法，拦截 `await window.pywebview.api.myMethod(arg)` 后将参数 JSON 序列化，经 `pywebview._invoke('myMethod', JSON.stringify([arg]), id, token)` 发往平台后端。Python 侧 `window.py:_run_js_api_js()` 调用 `js_api_guard` 依次校验桥接 token、方法是否受保护、页面 origin 是否在 `_js_api_origins` 白名单、递归深度是否小于 `settings['JS_API_MAX_DEPTH']`，通过后调用 `js_api_instance.myMethod(arg)`；返回值序列化后由 `pywebview._return(value, id, token)` 回传，`js/api.js:_checkValue()` 根据 `isError` 标记决定 `Promise.resolve` 或 `Promise.reject(new Error(msg))`。
 
-### 4.2 `js_api` 调用（JS→Python）
+**共享状态同步**：Python 写 `window.state.x = 42` 触发 `state.py:State.__setitem__('x', 42)`，经 `evaluate_js("pywebview.state._set('x', 42, '{token}')")` 更新 `js/state.js` 内部字典并派发 `CustomEvent('change', {key:'x', value:42})`，JS 侧通过 `window.pywebview.state.addEventListener('change', ...)` 消费。反向由 JS 写 `window.pywebview.state.x = 99` 触发 `js/state.js` 更新与 `pywebview._invoke` 通知，Python 侧 `State.add_event_listener('change', handler)` 收到回调。
 
-```
-JS: await window.pywebview.api.myMethod(arg)
-  → js/api.js: _createApi 生成的 proxy 拦截 .api.myMethod(arg)
-    → 参数 JSON 序列化
-    → pywebview._invoke('myMethod', JSON.stringify([arg]), id, token)
-  → 平台后端收到消息 → Python 侧分发
-  → window.py: _run_js_api_js()
-    → js_api_guard 检查:
-      • token 匹配（防跨窗口注入）
-      • 方法不在 _protected 列表
-      • 当前页面 origin 在 _js_api_origins 中
-      • 递归深度 < settings['JS_API_MAX_DEPTH']（默认 10）
-    → 调用 js_api_instance.myMethod(arg)
-  → 返回值 JSON 序列化
-  → JS: pywebview._return(value, id, token)
-    → js/api.js: _checkValue() 检查 isError 标记
-    → Promise.resolve(value) 或 Promise.reject(new Error(msg))
-```
+**事件系统（以 `events.closing` 为例）**：用户关闭窗口触发平台 `on_closing` 回调 → `window.py` 调 `self.events.closing.set()` → `event.py:Event.set()` 以 `should_lock=True` 同步执行 handler；任一 handler 返回 `False` 时 `any(v is False)` 为真，平台取消关闭（如隐藏到托盘）；否则正常关闭并触发 `events.closed.set()`。
 
-### 4.3 `window.state.x = v` 同步
+## Android 跨语言桥接
 
-```
-Python: window.state.x = 42
-  → state.py: State.__setitem__('x', 42)
-    → evaluate_js("pywebview.state._set('x', 42, '{token}')")
-  → js/state.js: 更新内部字典 → 触发 CustomEvent('change', {key:'x', value:42})
-  → JS 侧:
-    window.pywebview.state.addEventListener('change', (e) => {
-      e.detail.key   // 'x'
-      e.detail.value // 42
-    })
+Android 后端由 Python 侧（`webview/platforms/android/`，Kivy 驱动）与 Java 侧（`interop/android/`，运行在 Android WebView 进程内）配对工作；其它平台不使用 `interop/` 目录。
 
-反向（JS 写 state）:
-JS: window.pywebview.state.x = 99
-  → js/state.js 更新 + 发 CustomEvent
-  → 同时通过 pywebview._invoke 通知 Python 侧
-  → Python: State.add_event_listener('change', handler) 的 handler 被调用
-```
+`PyJavascriptInterface.java` 以 `@JavascriptInterface` 向页面暴露 `call(String func, String params, String id, String token)`，JS 调用 `pywebview.call(...)` 即进入此入口并委托给 `JsApiCallbackWrapper.callback(...)`，由 Python/Kivy 侧实现接收方法名与序列化参数。`EventCallbackWrapper.java` 定义事件回调 `callback(String event, String data)`，用于把页面 loaded、标题变化、导航等事件通知 Python；`JavascriptValueCallback.java` 的 `receiveValue(Object value)` 回传 `evaluate_js` 的异步结果。`PyWebChromeClient.java` 继承 `WebChromeClient`，拦截 `onJsAlert()`/`onJsConfirm()` 转为 Android AlertDialog 并经事件回调回传用户选择；源码注释标明 `onJsAlert` 的行为不稳定。`PyWebViewClient.java` 继承 `WebViewClient`，通过 `onPageStarted`、`onPageFinished`、`shouldOverrideUrlLoading` 通知导航与加载状态。`WebViewRequestInterceptor.java` 实现 `DownloadListener`，在 `onDownloadStart()` 中配合 `settings['ALLOW_DOWNLOADS']` 决定是否允许下载。
 
-### 4.4 事件系统（以 `events.closing` 为例）
-
-```
-用户点 X → 平台后端 on_closing 回调
-  → window.py: 触发 self.events.closing.set()
-    → Event.set(): should_lock=True → 同步执行
-      → handler 1: my_closing_handler(window) → return False
-      → any(v is False) → True → Event 返回 True
-  → 平台后端收到 True → 取消关闭（隐藏到托盘等）
-  → 若 handler 返回 None/True → 平台正常关闭 → 触发 events.closed.set()
-```
-
----
-
-## 5. interop/android/ 详解
-
-Android 后端由两部分配对工作：Python 侧（`webview/platforms/android/`，Kivy 驱动）和 Java 侧（`interop/android/`，运行在 Android WebView 进程内）。
-
-### 文件清单与职责
-
-| 文件 | 职责 | 关键符号 |
-|---|---|---|
-| **PyJavascriptInterface.java** | JS→Python 桥接入口。Android WebView 通过 `@JavascriptInterface` 注解暴露此类给页面 JS；JS 调用 `pywebview.call(func, params, id, token)` 即触发此方法 | `call(String func, String params, String id, String token)` → 委托 `callbackWrapper.callback(...)` |
-| **JsApiCallbackWrapper.java** | 接口：定义 `callback(func, params, id, token)` 签名。Python 侧（Kivy）实现此接口，接收 JS 调用的 Python 方法名 + 序列化参数 | `void callback(String func, String params, String id, String token)` |
-| **EventCallbackWrapper.java** | 接口：定义事件回调签名。用于通知 Python 侧页面事件（loaded / title changed / 导航） | `void callback(String event, String data)` |
-| **JavascriptValueCallback.java** | JS 方法返回值回传：`evaluate_js` 的异步结果通过此接口回到 Python | `void receiveValue(Object value)` |
-| **PyWebChromeClient.java** | 继承 `WebChromeClient`：拦截 `alert()` / `confirm()` JS 调用，转为 Android AlertDialog 显示 | `onJsAlert()` / `onJsConfirm()`；通过 `EventCallbackWrapper` 把用户选择回传 |
-| **PyWebViewClient.java** | 继承 `WebViewClient`：拦截页面导航（`shouldOverrideUrlLoading`）、加载完成（`onPageFinished`），通知 Python 侧 | `onPageStarted` / `onPageFinished` / `shouldOverrideUrlLoading` |
-| **WebViewRequestInterceptor.java** | 网络请求拦截：实现 `DownloadListener`（文件下载）+ 配合 `settings['ALLOW_DOWNLOADS']` 决定是否允许 | `onDownloadStart()` |
-
-### 数据流（JS→Python，Android 路径）
-
-```
-JS: pywebview.call('myMethod', '{"arg": 42}', '{id}', '{token}')
-  → PyJavascriptInterface.call(func, params, id, token)
-  → JsApiCallbackWrapper.callback(...)     [Python/Kivy 侧实现]
-  → Python 分发到 window._run_js_api_js()
-  → js_api_guard 检查（同 §4.2）
-  → 调用 js_api_instance.myMethod(42)
-  → 结果通过 JavascriptValueCallback.receiveValue(result) 回传
-  → JS 侧 pywebview._return(result, id, token) → Promise.resolve
-```
-
-### 注意
-
-- 这些 Java 文件是**预编译的 AAR 组件**（`interop/android/build.gradle` 定义 Gradle 构建），在 Android 打包时通过 Kivy + Buildozer 合入 APK
-- `PyWebChromeClient.onJsAlert` 源码注释 `// TODO: This code crashes the app`——Android 上 `alert()` 行为不稳定
-- 非 Android 平台完全不需要 `interop/` 目录（Windows/macOS/Linux 走 `js/api.js` + 平台 evaluate_js）
-
----
-
+Android 的 JS→Python 调用链为：`pywebview.call('myMethod', '{"arg": 42}', '{id}', '{token}')` → `PyJavascriptInterface.call` → `JsApiCallbackWrapper.callback`（Python/Kivy 实现）→ `window._run_js_api_js()` 的 `js_api_guard` 校验 → 调用 `js_api_instance.myMethod(42)` → 结果经 `JavascriptValueCallback.receiveValue(result)` 与 `pywebview._return(result, id, token)` 回到 JS Promise。这些 Java 文件由 `interop/android/build.gradle` 定义的 Gradle 构建预编译为 AAR，在 Android 打包时经 Kivy + Buildozer 合入 APK。

@@ -41,7 +41,7 @@ run.py → stellarhub/app.py（编排中枢）
 
 **调用链**：窗口线程上的 UI 代码（如 `events.shown` 回调）不直接 `evaluate_js`，而是 `api._js(code)` → `sender.put(code)` → Sender 线程 → `runner.run(code)` → 真正 `evaluate_js`。`engine_api` 的长任务通知用 `lossy=True`（进度可丢），结束通知用默认（不可丢）。
 
-**链条结论**：`有界队列 + lossy 优先级 + Condition 串行 + 15s 超时换线程 + 冻结检测`——这是 pywebview 生态里最完整的 `evaluate_js` 治理方案，直接呼应 [02 JS↔Python 桥接](../官方案例解读/01-桥接与求值.md) 的"投递而不求值"纪律和 [源码解读 · 不变式与诊断表](../源码解读/02-不变式与诊断表.md) 的死锁不变式。
+**链条结论**：`有界队列 + lossy 优先级 + Condition 串行 + 15s 超时换线程 + 冻结检测`——这是 pywebview 生态里最完整的 `evaluate_js` 治理方案，直接呼应 [桥接与求值](../官方案例解读/01-桥接与求值.md) 的"投递而不求值"纪律和 [源码解读 · 不变式与诊断表](../源码解读/02-不变式与诊断表.md) 的死锁不变式。
 
 ## 四、核心机制链二：启动编排与 splash 交接
 
@@ -57,9 +57,9 @@ run.py → stellarhub/app.py（编排中枢）
 
 StellarHub 大量绕过 pywebview API 直接操作原生对象，这是它"生产级"的体现：
 
-- **取 HWND**：`window.native` 是 WinForms `BrowserForm`，`form.Handle.ToInt32()` 拿句柄——与 [01 窗口与生命周期](../源码解读/01-模块地图与行为路由.md) 的 HWND 取法一致。
+- **取 HWND**：`window.native` 是 WinForms `BrowserForm`，`form.Handle.ToInt32()` 拿句柄——与 [窗口与生命周期](../源码解读/01-模块地图与行为路由.md) 的 HWND 取法一致。
 - **工作区计算**（`work_area`）：`SystemParametersInfoW(0x0030=SPI_GETWORKAREA)` 拿可用工作区（排除任务栏），`main_window_sizes` 按比例算窗口尺寸。
-- **工具窗口样式**（`tool_window_style`）：`GetWindowLongPtrW`/`SetWindowLongPtrW` 设 `WS_EX_TOOLWINDOW` 并清 `WS_EX_APPWINDOW`，让 Widget 不进任务栏——对应 [04 原生交互](../官方案例解读/04-原生与系统集成.md) 的任务栏隐藏。
+- **工具窗口样式**（`tool_window_style`）：`GetWindowLongPtrW`/`SetWindowLongPtrW` 设 `WS_EX_TOOLWINDOW` 并清 `WS_EX_APPWINDOW`，让 Widget 不进任务栏——对应 [原生与系统集成](../官方案例解读/04-原生与系统集成.md) 的任务栏隐藏。
 - **置顶**（`keep_topmost`/`show_topmost`）：`SetWindowPos(HWND_TOPMOST, ..., SWP_SHOWWINDOW)`。
 - **DWM 圆角/边框/深色标题栏**（`round_corners`/`style_titlebar`）：`DwmSetWindowAttribute` 设 `DWMWA_WINDOW_CORNER_PREFERENCE=ROUND`、`DWMWA_BORDER_COLOR`、`DWMWA_USE_IMMERSIVE_DARK_MODE`。
 - **CoreWebView2 媒体权限**（`grant_media`）：`form.webview.CoreWebView2` → `CoreWebView2Profile.SetPermissionState`，让音频无需用户点击即可播放；配 `set_browser_args`（`--autoplay-policy=no-user-gesture-required`）。
@@ -123,14 +123,14 @@ def run(self, code):
 
 3. **冻结检测**（`jssender.py`）：`self._since = 0.0` 记录当前 `evaluate_js` 起始时刻，`busy_for()`返回 `time.monotonic() - s`；`_run()` 在调用前置 `self._since = time.monotonic()`、完成后清 0。外部可据此判断"卡了多久"。
 
-**链条结论**：`put 入队 → Condition 串行出队 → Runner.run 限时 evaluate_js → 超时放弃 → _since 冻结检测`——四层叠加保证"有序 + 不阻塞 UI + 单点卡死不扩散"。这直接呼应 [02 JS↔Python 桥接](../官方案例解读/01-桥接与求值.md) 的"投递而不求值"纪律，是全库把该纪律做到极致的实现。
+**链条结论**：`put 入队 → Condition 串行出队 → Runner.run 限时 evaluate_js → 超时放弃 → _since 冻结检测`——四层叠加保证"有序 + 不阻塞 UI + 单点卡死不扩散"。这直接呼应 [桥接与求值](../官方案例解读/01-桥接与求值.md) 的"投递而不求值"纪律，是全库把该纪律做到极致的实现。
 
 
 ## 十、局限与批判
 
 - **平台强绑定**：Win32/DWM/CoreWebView2 逃逸只在 edgechromium + Windows 成立，跨平台需整段条件隔离——它不是通用模板，是 Windows 专项参考。
 - **复杂度极高**：158 个代码文件、多层抽象，小项目照搬会过度工程化。应按需摘取（如只取 jssender.py）。
-- **pystray 依赖**：托盘用 pystray（第三方），与 [04 原生交互](../官方案例解读/04-原生与系统集成.md) 的零依赖 ctypes 路径是两种取舍。
+- **pystray 依赖**：托盘用 pystray（第三方），与 [原生与系统集成](../官方案例解读/04-原生与系统集成.md) 的零依赖 ctypes 路径是两种取舍。
 - **窗口标题作 IPC**：handoff 用标题编码状态，依赖标题不被截断/改写，属"技巧性方案"，跨平台/多显示器场景需谨慎。
 
 ## 十一、关键文件索引

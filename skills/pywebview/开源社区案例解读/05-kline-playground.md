@@ -32,7 +32,7 @@ installer_source/
 1. **依赖预检**（`check_dependencies`）：遍历 `['flask','flask-cors','pandas','numpy','pywebview']`，用 `__import__(package.replace('-','_'))` 动态检查（flask-cors → flask_cors），缺则打印 pip 命令并 `sys.exit(1)`。**在此处就把失败挡在开窗之前**。
 2. **探测空闲端口**（`find_free_port`）：`s.bind(('127.0.0.1', 0))` 让 OS 分配临时端口，`s.getsockname()[1]` 取回后立即关闭。端口 0 探测比固定端口更不易冲突。
 3. **后台起 Flask**（`start_flask_server`）：daemon 线程里 `flask_app.run(host='127.0.0.1', port=self.port, debug=False, use_reloader=False)`。`use_reloader=False` 关键——Flask 的 reloader 会 fork 出子进程，线程里跑会出问题，且打包态不需要热重载。同时按 `sys.frozen` 决定 data/users 目录位置（冻结态在 EXE 同级，开发态在项目根）。
-4. **健康门控**（`main` 的轮询）：`health_url = http://127.0.0.1:{port}/api/health`，最多 30 次、每次 `urlopen(timeout=1)` + `sleep(0.5)`（约 15 秒上限），200 即 ready。**这是"服务就绪等待"的标准模式——没有它，窗口会在 Flask 还没监听时就加载 URL，得到连接拒绝的空白页**。对应 [05 服务与窗口集成](../官方案例解读/05-打包与完整项目.md) 的就绪等待纪律。
+4. **健康门控**（`main` 的轮询）：`health_url = http://127.0.0.1:{port}/api/health`，最多 30 次、每次 `urlopen(timeout=1)` + `sleep(0.5)`（约 15 秒上限），200 即 ready。**这是"服务就绪等待"的标准模式——没有它，窗口会在 Flask 还没监听时就加载 URL，得到连接拒绝的空白页**。对应 [服务与完整项目](../官方案例解读/06-服务与完整项目.md) 的就绪等待纪律。
 5. **开窗**：`create_window(title, url=f"http://127.0.0.1:{port}/", width=1400, height=900)`——**无 js_api**，纯壳；窗口内容完全由 Flask + 前端决定。`webview.start(debug=False)` 最简启动。
 
 **链条结论**：`依赖预检 → 空闲端口 → daemon 起服务 → 健康门控轮询 → create_window(url)`。这条链是"自有框架服务 + 原生窗口"形态的最小正确实现，比直接 `create_window(html)` 多了服务生命周期管理。
@@ -71,7 +71,7 @@ installer_source/
 - 自有后端服务 + 原生窗口：务必加"健康门控轮询"，别假设服务立即就绪。
 - 探测空闲端口用 `bind(('127.0.0.1',0))`，不要用固定端口。
 - Flask 在线程里跑必须 `use_reloader=False`。
-- 冻结态资源路径统一走一个 `get_resource_path()`（本例 `sys._MEIPASS`）——与 [07 PyInstaller 集成](../官方案例解读/05-打包与完整项目.md) 的路径适配一致。
+- 冻结态资源路径统一走一个 `get_resource_path()`（本例 `sys._MEIPASS`）——与 [打包与冻结](../官方案例解读/05-打包与冻结.md) 的路径适配一致。
 - 外部运行时依赖（WebView2/VC++）显式检测+安装，别假设目标机已装。
 
 ## 源码级机制链：服务就绪门 + 端口探测
@@ -86,7 +86,7 @@ installer_source/
 
 4. **建窗**（`main_pywebview.py`）：`webview.create_window(title=..., url=f"http://127.0.0.1:{port}/", ...)` 用同一端口； `webview.start(debug=False)`。
 
-**链条结论**：`find_free_port → 后台线程起服务 → healthz 轮询（30×0.5s）→ create_window(url) → start`。这是"自有框架服务 + 原生窗口"形态的标准就绪门，与 [05 服务与窗口集成](../官方案例解读/05-打包与完整项目.md) 呼应。
+**链条结论**：`find_free_port → 后台线程起服务 → healthz 轮询（30×0.5s）→ create_window(url) → start`。这是"自有框架服务 + 原生窗口"形态的标准就绪门，与 [服务与完整项目](../官方案例解读/06-服务与完整项目.md) 呼应。
 
 
 ## 八、局限与批判

@@ -36,7 +36,7 @@ Python 进程
 5. **跨语言投递**：`window.state.ticker = ...` 触发 pywebview 内部的 state 同步机制（Python 侧 `state.py` 的 `__setitem__` → `evaluate_js` 注入 JS），把值送到 `pywebview.state`。
 6. **React 侧订阅**（`usePythonState` Hook）：
    - `useEffect(() => { if (window.pywebview) subscribeToState(); else window.addEventListener('pywebviewready', subscribeToState); }, [])`。
-   - 这个判断处理了**竞态**：如果 Hook 挂载时桥已经注入，直接订阅；否则等 `pywebviewready`。这正对应 [02 JS↔Python 桥接](../官方案例解读/01-桥接与求值.md) 强调的"必须等 pywebviewready"。
+   - 这个判断处理了**竞态**：如果 Hook 挂载时桥已经注入，直接订阅；否则等 `pywebviewready`。这正对应 [桥接与求值](../官方案例解读/01-桥接与求值.md) 强调的"必须等 pywebviewready"。
    - 订阅体 `window.pywebview.state.addEventListener('change', function(event) { setPropValue(event.detail.value) })`——从 `event.detail.key/value` 取变更内容，触发 React 重渲染。
 
 **链条结论**：`daemon 生产线程 → window.state 赋值 → pywebview 内部 evaluate_js → JS state change 事件 → React setState`。任何一环的时序错误（比如在 loaded 前写 state、在 pywebviewready 前订阅）都会导致数据丢失且无明显报错。
@@ -45,7 +45,7 @@ Python 进程
 
 `Api` 类三个方法各有分工：
 - `fullscreen()` → `webview.windows[0].toggle_fullscreen()`：演示**全局窗口列表**用法，JS 无需持有 window 引用。
-- `save_content(content)` → `webview.windows[0].create_file_dialog(webview.SAVE_DIALOG)`：演示**原生文件对话框**；`if not filename: return` 处理用户取消（对话框返回 None）；拿到的是元组，取 `[0]` 写文件。对应 [04 原生交互](../官方案例解读/04-原生与系统集成.md) 的对话框签名与取消语义。
+- `save_content(content)` → `webview.windows[0].create_file_dialog(webview.SAVE_DIALOG)`：演示**原生文件对话框**；`if not filename: return` 处理用户取消（对话框返回 None）；拿到的是元组，取 `[0]` 写文件。对应 [原生与系统集成](../官方案例解读/04-原生与系统集成.md) 的对话框签名与取消语义。
 - `ls()` → `os.listdir('.')`：最简单的返回值演示。
 
 JS 侧 `usePythonApi(apiName, apiContent)` 是一个**非 Hook 风格的窄封装**：`window.pywebview.api = window.pywebview.api || {}; window.pywebview.api[apiName](apiContent)`——先确保 api 对象存在，再按方法名动态调用。注意它**没有处理 pywebviewready**，因此调用方需自行保证桥已就绪（这是该 boilerplate 的一个薄弱环节，见第八节）。
@@ -105,7 +105,7 @@ def wrapper(*args, **kwargs):
 ## 八、局限与批判
 
 - `usePythonApi` 未处理 `pywebviewready`，若在桥注入前调用会抛错——生产项目应比照 `usePythonState` 加上就绪判断。
-- `webview.SAVE_DIALOG` 是旧别名；上游 6.x 推荐 `webview.FileDialog.SAVE`（见 [04 原生交互](../官方案例解读/04-原生与系统集成.md) 的签名订正）。
+- `webview.SAVE_DIALOG` 是旧别名；上游 6.x 推荐 `webview.FileDialog.SAVE`（见 [原生与系统集成](../官方案例解读/04-原生与系统集成.md) 的签名订正）。
 - 仅演示 state 单向推送（Python→JS），没有演示 js_api 返回值回填（JS→Python 结果）——完整双向模式见 [WatermarkRemover-AI](02-watermark-remover-ai.md)。
 - `get_entrypoint` 只覆盖 py2app/Mac 布局，PyInstaller 的 `sys._MEIPASS` 布局需自行扩展（对照 [KLinePlayground](05-kline-playground.md) 的 `get_resource_path`）。
 

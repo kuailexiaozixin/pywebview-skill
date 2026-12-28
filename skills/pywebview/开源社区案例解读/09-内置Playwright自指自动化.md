@@ -21,7 +21,7 @@ Playwright 的 `connect_over_cdp` **完全不走 COM**：它连 WebView2 渲染�
 
 ### 可行性验证
 
-以 pywebview 6.2.1 + WebView2 159 + Playwright 1.66.1 为对象，宿主注入 `webview.settings['REMOTE_DEBUGGING_PORT']` 起窗后：进程内线程跑 Playwright `connect_over_cdp('ws://localhost:<端口>/...')` 能连上宿主、读到标题、向宿主页面写属性并读回、完成截图；纯 websocket 等价验证同样能读窗口 id、写页面属性并读回。**结论**：CDP 通道自指完全可行。
+以 pywebview + WebView2 + Playwright 为对象，宿主注入 `webview.settings['REMOTE_DEBUGGING_PORT']` 起窗后：进程内线程跑 Playwright `connect_over_cdp('ws://localhost:<端口>/...')` 能连上宿主、读到标题、向宿主页面写属性并读回、完成截图；纯 websocket 等价验证同样能读窗口 id、写页面属性并读回。**结论**：CDP 通道自指可行。
 
 ## 三、端点可行性：让宿主开 CDP 端口（源码级）
 
@@ -42,7 +42,7 @@ CDP WebSocket 握手带 `Origin` 会被 WebView2 校验并返回 403（body：`R
 
 ### 端点 host 的坑
 
-本机 WebView2 159：`http://127.0.0.1:9222/json/version` → **404**，`localhost`/`[::1]` → 200，`webSocketDebuggerUrl` 给 `ws://localhost:9222/...`。自指代码用 `localhost` 或直接用返回的 `webSocketDebuggerUrl`，别写死 127.0.0.1。
+WebView2 的调试端点可能只绑定 `localhost`/`[::1]` 而不应答 `127.0.0.1`，自指代码应使用 `localhost` 或 `/json/version` 返回的 `webSocketDebuggerUrl`，不要写死 `127.0.0.1`。
 
 ## 四、打包可行性：Playwright 进 onedir 不用带浏览器
 

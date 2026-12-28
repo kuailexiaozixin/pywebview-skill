@@ -138,7 +138,7 @@ import webview
 - 4 个窗口共享一个 Api，Api 达 40+ 方法，已成"上帝对象"——[StellarHub](04-stellarhub.md) 用 5 个 js_api 模块按窗口切分是更可扩展的做法。
 - `gui="qt"` 强制 Qt 后端，需 `pywebview[qt]` 依赖，与默认 WebView2 路线不同。
 - 窗口复用用 `webview.windows` 全局列表做"按类型查找"，但列表里没有窗口类型标签，实际是靠 url/标题匹配——窗口多时易脆弱。
-- 托盘依赖 pystray + Pillow（额外依赖），对"零依赖托盘"有需求的场景可参考 [04 原生交互](../官方案例解读/04-原生与系统集成.md) 的 `Shell_NotifyIconW` 路径。
+- 托盘依赖 pystray + Pillow（额外依赖），对"零依赖托盘"有需求的场景可参考 [原生与系统集成](../官方案例解读/04-原生与系统集成.md) 的 `Shell_NotifyIconW` 路径。
 
 ## 十、关键文件索引
 

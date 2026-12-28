@@ -21,12 +21,12 @@ license: MIT
 
 **WebView 的固有风险——用之前就设防**（按六类记，逐条落到本技能既有纪律）：
 
-1. **资源开销**：每个 WebView 实例带一组浏览器进程，内存随实例数增长，冷启动有首绘延迟 → 少建实例、共享环境、首屏用原生遮罩（见 [03 DOM 与样式](官方案例解读/03-内容与DOM.md) 首帧节）。
-2. **跨平台渲染差异**：WebView2/WKWebView/WebKitGTK 三套引擎版本不一，新 Web API 可能缺席 → 跨平台测试矩阵（见 [06 窗口质检](源码解读/04-测试套件断言.md)）。
-3. **安全边界放大**：网页在浏览器里是沙箱，进了宿主壳后桥接可把 XSS 升格为本地文件读取甚至 RCE；web→桌面迁移存在 CSP 执行偏差、敏感数据泄露、第三方越权访问文件系统的语义鸿沟 → 校验消息来源、拒绝泛型代理、最小暴露面（见 [02 JS↔Python 桥接](官方案例解读/01-桥接与求值.md) 令牌禁令）。
+1. **资源开销**：每个 WebView 实例带一组浏览器进程，内存随实例数增长，冷启动有首绘延迟 → 少建实例、共享环境、首屏用原生遮罩（见 [内容与 DOM](官方案例解读/03-内容与DOM.md) 首帧节）。
+2. **跨平台渲染差异**：WebView2/WKWebView/WebKitGTK 三套引擎版本不一，新 Web API 可能缺席 → 跨平台测试矩阵（见 [测试与质检](源码解读/04-测试套件断言.md)）。
+3. **安全边界放大**：网页在浏览器里是沙箱，进了宿主壳后桥接可把 XSS 升格为本地文件读取甚至 RCE；web→桌面迁移存在 CSP 执行偏差、敏感数据泄露、第三方越权访问文件系统的语义鸿沟 → 校验消息来源、拒绝泛型代理、最小暴露面（见 [桥接与求值](官方案例解读/01-桥接与求值.md) 令牌禁令）。
 4. **交互与无障碍**：快捷键与浏览器不同、无障碍树由系统合成且跨平台不一、合成层截图有空洞 → 关键快捷键自建、a11y 与截图实测。
 5. **通信延迟**：UI↔后端走 IPC，频繁通信增 CPU → 投递而非求值、消息批量化（见 [02](官方案例解读/01-桥接与求值.md) 求值通道）。
-6. **分发责任**：自带引擎者自担引擎补丁与升级，系统 WebView 者把补丁外包给系统 → 构建隔离、静态校验、优雅退出（见 [07 PyInstaller 集成](官方案例解读/05-打包与完整项目.md)）。
+6. **分发责任**：自带引擎者自担引擎补丁与升级，系统 WebView 者把补丁外包给系统 → 构建隔离、静态校验、优雅退出（见 [打包与冻结](官方案例解读/05-打包与冻结.md)）。
 
 > 一句话：轻量工具、内部工具、复用 Python 后端 → 本技能适用；只有要求像素级渲染一致、重度依赖最新 Web 特性、或需要深度单平台原生整合时才另评估路线——但这是按具体约束判断，不是一刀切禁用。
 
@@ -75,7 +75,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 0. 官方入门三件套：[pywebview 概览](pywebview/docs/README.md)（用系统引擎、设计取向）→ [Usage 最小用法](pywebview/docs/guide/usage.md)（create_window/多窗口/事件/js_api 起步）→ [API 参考](pywebview/docs/api/README.md)（每个方法的参数/返回值/异常签名）；其余官方文档按问题在下方各阶段就地引用
 1. 先翻 [官方案例解读](官方案例解读/)（按主题分篇的上游 mini 示例解读）找对应功能面的脚本
 2. 再看 [共性模式](开源社区案例解读/README.md#第二部分共性模式与横切主题) 的"按功能面索引"找完整项目中的落地方式；要对某个项目做**机制级深度解读**（架构/设计思想/源码符号/可借鉴实践/局限批判），读 `开源社区案例解读/` 下对应一篇（每个条目各一篇，见 [解读总索引](开源社区案例解读/README.md)）
-3. 窗口形态 / 首帧遮罩查 [03 DOM 与样式](官方案例解读/03-内容与DOM.md)；托盘 / 任务栏 / 全局热键 / 单实例查 [04 原生交互](官方案例解读/04-原生与系统集成.md)；高频投递与求值纪律查 [02 JS↔Python 桥接](官方案例解读/01-桥接与求值.md)；WebView2 原生浏览器扩展（AreBrowserExtensionsEnabled / AddBrowserExtensionAsync，pywebview 未封装、winui3 后端有 options 接入点可打通）查 [08 WebView2 浏览器扩展](源码解读/01-模块地图与行为路由.md)；进程内补 WebView2 缺失能力（`CallDevToolsProtocolMethodAsync`：UI 线程投递 + holder dict + JSON 字符串参数）查 [04 原生交互](官方案例解读/04-原生与系统集成.md) 的「进程内 CDP 调用配方」节
+3. 窗口形态 / 首帧遮罩查 [内容与 DOM](官方案例解读/03-内容与DOM.md)；托盘 / 任务栏 / 全局热键 / 单实例查 [原生与系统集成](官方案例解读/04-原生与系统集成.md)；高频投递与求值纪律查 [桥接与求值](官方案例解读/01-桥接与求值.md)；WebView2 原生浏览器扩展（AreBrowserExtensionsEnabled / AddBrowserExtensionAsync，pywebview 未封装、winui3 后端有 options 接入点可打通）查 [平台后端与原生能力接入](源码解读/01-模块地图与行为路由.md)；进程内补 WebView2 缺失能力（`CallDevToolsProtocolMethodAsync`：UI 线程投递 + holder dict + JSON 字符串参数）查 [原生与系统集成](官方案例解读/04-原生与系统集成.md) 的「进程内 CDP 调用配方」节
 
 **排异常时**（"为什么 X 行为不对"）：
 
@@ -95,7 +95,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 
 1. [共性模式](开源社区案例解读/README.md#第二部分共性模式与横切主题) §打包与部署（各应用的 spec 文件 + 路径分叉模式；pywebview-mcp 是 MCP 工具、无桌面 .spec）
 2. [pywebview 官方冻结文档](pywebview/docs/guide/freezing.md)
-3. 构建环境隔离与产物落点（`WinError 5/32`、`EndUpdateResource failed (5)` 的成因与规避）见 [07 PyInstaller 集成](官方案例解读/05-打包与完整项目.md)
+3. 构建环境隔离与产物落点（`WinError 5/32`、`EndUpdateResource failed (5)` 的成因与规避）见 [打包与冻结](官方案例解读/05-打包与冻结.md)
 
 **从零到分发的完整流程（写应用时按序走）**：见下方「使用工作流 SOP」。
 
@@ -117,7 +117,7 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 - **进阶需求**：文件关联、单实例唤起、自动更新、远程调试端口
 - **约束**：性能（阻塞任务能否移后台线程）、安全（暴露哪些 API、`ALLOWED_ORIGINS`）
 
-**能力账本**：自带窗口 / 桥接 / DOM / 状态 / 下载 / 菜单 / 对话框；需自补托盘、任务栏、全局热键、单实例、自动更新、权限与签名（见 [04 原生交互](官方案例解读/04-原生与系统集成.md) 与 [07 PyInstaller 集成](官方案例解读/05-打包与完整项目.md)）；原生浏览器扩展 pywebview 未封装（winui3 后端有接入点可打通，或走油猴脚本替代，见 [08 WebView2 浏览器扩展](源码解读/01-模块地图与行为路由.md)）。**已知限制**：Windows 透明窗口与 shadow 互斥、click-through 未解、frameless 缩放依赖 WinUI3（见 [03 DOM 与样式](官方案例解读/03-内容与DOM.md) 透明节）。
+**能力账本**：自带窗口 / 桥接 / DOM / 状态 / 下载 / 菜单 / 对话框；需自补托盘、任务栏、全局热键、单实例、自动更新、权限与签名（见 [原生与系统集成](官方案例解读/04-原生与系统集成.md) 与 [打包与冻结](官方案例解读/05-打包与冻结.md)）；原生浏览器扩展 pywebview 未封装（winui3 后端有接入点可打通，或走油猴脚本替代，见 [平台后端与原生能力接入](源码解读/01-模块地图与行为路由.md)）。**已知限制**：Windows 透明窗口与 shadow 互斥、click-through 未解、frameless 缩放依赖 WinUI3（见 [内容与 DOM](官方案例解读/03-内容与DOM.md) 透明节）。
 
 **判据**：能一句话说清「什么平台、装什么、怎么连、发给谁」，并已判定用不用 pywebview。说不清先补需求，不进入编码。
 
@@ -145,8 +145,8 @@ python scripts/sync_upstream.py --force pywebview-core  # 强制重拉某 source
 | **自己的 WSGI/Flask 作 URL 源** | 前后端彻底分离 | KLinePlayground |
 | **HTML 字符串 / 本地文件** | 单页、轻量 | 上游 `simple_browser`、littodoo（`html=`） |
 | **远程 URL** | 只当壳套现成网页 | 上游 `change_url` |
-| **多窗口（主面板 + 悬浮件）** | 常驻 widget、托盘唤起、形态切换 | 形态裁剪与首帧见 [03 DOM 与样式](官方案例解读/03-内容与DOM.md)；原生外壳见 [04 原生交互](官方案例解读/04-原生与系统集成.md) |
-| **多进程（非阻塞 GUI）** | 后台重活在独立进程、GUI 不阻塞 | 官方 6.2 `multiprocess` 示例（独立进程 + 消息代理）；**不要 pickle Window**（#1384，见 [04 原生交互](官方案例解读/04-原生与系统集成.md)） |
+| **多窗口（主面板 + 悬浮件）** | 常驻 widget、托盘唤起、形态切换 | 形态裁剪与首帧见 [内容与 DOM](官方案例解读/03-内容与DOM.md)；原生外壳见 [原生与系统集成](官方案例解读/04-原生与系统集成.md) |
+| **多进程（非阻塞 GUI）** | 后台重活在独立进程、GUI 不阻塞 | 官方 `multiprocess` 示例（独立进程 + 消息代理）；**不要 pickle Window**，见 [原生与系统集成](官方案例解读/04-原生与系统集成.md) |
 
 - js_api vs REST：默认 js_api；纯前后端分离才走 REST（KLine）。四种应用骨架的取舍与业务逻辑放哪见 [pywebview 官方架构文档](pywebview/docs/guide/architecture.md)，而一旦要越过 pywebview 封装直接核对底层接口的参数与行为，则以 [WebView2 API 参考入口](docs/Microsoft%20Edge%20WebView2%20Runtime/webview2-api-reference.md) 为准，需要完整代码样板时按形态对照 [API 综合示例](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/webview2apissample.md)、[浏览器](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/webview2browser.md)、[WinForms 浏览器](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/webview2windowsformsbrowser.md) 与 [WPF 浏览器](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/webview2wpfbrowser.md)。
 - widget 型：`frameless + on_top + background_color`（littodoo）。
@@ -183,7 +183,7 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 - `window.events.shown.wait()`：需同步等「首次显示」时（littodoo `on_loaded`）
 - 全事件集 `initialized/shown/loaded/before_load/closing/closed/minimized/...`（StellarHub 全订阅）；导航类事件的标准时序与 navigation ID 见 [WebView2 官方导航事件文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/navigation-events.md)
 - `closing` handler `return False` → 取消关闭（AutoRewarder 关到托盘）
-- **首帧判据**：WebView2 冷启动有首绘延迟 → 页面铺遮罩、`loaded` 投递 `__bootDone()`、看门狗超时兜底；细则见 [03 DOM 与样式](官方案例解读/03-内容与DOM.md) 的首帧节
+- **首帧判据**：WebView2 冷启动有首绘延迟 → 页面铺遮罩、`loaded` 投递 `__bootDone()`、看门狗超时兜底；细则见 [内容与 DOM](官方案例解读/03-内容与DOM.md) 的首帧节
 
 健壮的应用还要处理渲染进程本身崩溃或退出的情形，[进程崩溃/退出的事件处理](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/process-related-events.md) 说明了恢复路径；若页面里有 iframe 需要参与事件与上下文判断，则按 [iframe/frame 的处理](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/frames.md) 区分主文档与子帧，避免把子帧导航误当成整窗跳转。
 
@@ -195,7 +195,7 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 - 每窗口一线程有序队列 + 超时/冻结检测（StellarHub `JsSender`）
 - 多锁分离 + 后台加载（AutoRewarder）
 
-**判据**：js_api 方法「启动后台任务立即返回」，结果**投递**回 JS，不在回调里同步求值。高频更新同 key 合并 + token 丢过期帧；卡住时先跑 `scripts/pywebview_capability_probe.py` 的回调计时项定性（6.2.1 实测毫秒级，互等是 4/5.x 的版本相关坑），细则见 [02 JS↔Python 桥接](官方案例解读/01-桥接与求值.md)。**底层权威**：WebView2 依赖 UI 线程消息泵、阻塞它（如同步等待求值）会让事件与回调都不执行，异步事件需用 deferral 且异常时也要完成——见 [WebView2 官方线程模型](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/threading-model.md)；承载这套消息泵的核心对象边界见 [CoreWebView2Environment/Controller](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/environment-controller-core.md)，理解它们的生命周期有助于判断哪些操作只能在环境创建前配置。
+**判据**：js_api 方法「启动后台任务立即返回」，结果**投递**回 JS，不在回调里同步求值。高频更新同 key 合并 + token 丢过期帧；卡住时先跑 `scripts/pywebview_capability_probe.py` 的回调计时项定性，再按版本线程模型处理，细则见 [桥接与求值](官方案例解读/01-桥接与求值.md)。**底层权威**：WebView2 依赖 UI 线程消息泵、阻塞它（如同步等待求值）会让事件与回调都不执行，异步事件需用 deferral 且异常时也要完成——见 [WebView2 官方线程模型](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/threading-model.md)；承载这套消息泵的核心对象边界见 [CoreWebView2Environment/Controller](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/environment-controller-core.md)，理解它们的生命周期有助于判断哪些操作只能在环境创建前配置。
 
 ### 阶段 7 · 安全（暴露面最小化）
 
@@ -203,11 +203,11 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 - 多源应用设 `webview.settings['ALLOWED_ORIGINS']`；`JS_API_MAX_DEPTH` 防递归
 - `load_url`/`load_html` 是 protected——防 XSS 换 URL 逃逸
 - （github 红线）凭证值不打印、不落库、不跨子任务传
-- **权威依据**：pywebview 三层安全模型（哪些页面拿 JS API / API 里能调什么 / 调用如何认证）见 [pywebview 官方安全文档](pywebview/docs/guide/security.md) 与 [跨域桥接](pywebview/docs/guide/interdomain.md)；WebView2 侧的「视所有网页内容为不可信、拒绝泛型代理、用 JSON 传消息、按 origin 调整设置、禁用非必需能力」见 [WebView2 官方安全文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/security.md)。围绕同一条信任链，用户数据的持久化边界见 [数据隐私](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/data-privacy.md)，需要嵌入凭据时走 [基本认证](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/basic-authentication.md) 而不是自己拼认证头，退出登录或切换用户时用 [清除浏览数据](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/clear-browsing-data.md) 对应到本技能 04 篇记录的 `clear_data()` 本机约束。
+- **权威依据**：pywebview 三层安全模型（哪些页面拿 JS API / API 里能调什么 / 调用如何认证）见 [pywebview 官方安全文档](pywebview/docs/guide/security.md) 与 [跨域桥接](pywebview/docs/guide/interdomain.md)；WebView2 侧的「视所有网页内容为不可信、拒绝泛型代理、用 JSON 传消息、按 origin 调整设置、禁用非必需能力」见 [WebView2 官方安全文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/security.md)。围绕同一条信任链，用户数据的持久化边界见 [数据隐私](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/data-privacy.md)，需要嵌入凭据时走 [基本认证](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/basic-authentication.md) 而不是自己拼认证头，退出登录或切换用户时用 [清除浏览数据](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/clear-browsing-data.md) 对应到 [原生与系统集成](官方案例解读/04-原生与系统集成.md) 记录的 `clear_data()` 调用约束。
 
 ### 阶段 8 · 文件 / 内容 / DOM
 
-- 文件对话框：`window.create_file_dialog(webview.FileDialog.OPEN/FOLDER/SAVE)`（**注意 6.x 枚举改名**，旧 `OPEN_DIALOG` 已 deprecate）
+- 文件对话框：`window.create_file_dialog(webview.FileDialog.OPEN/FOLDER/SAVE)`
 - 切内容：`load_url`/`load_html`/`load_css`（`load_css` 不重载页面，适合切主题）
 - DOM 操控：`window.dom.get_elements(...)` / `.click()`（全走 evaluate_js）；完整 DOM API 用法见 [pywebview 官方 DOM 文档](pywebview/docs/guide/dom.md)
 
@@ -238,17 +238,17 @@ Web 与原生互操作的整体形态见 [网页与原生互操作总览](docs/M
 - PyInstaller：按平台 `.spec`（react-boilerplate 分平台 / AutoRewarder 标准+便携 / StellarHub Inno / KLine one-file）；`--collect-all` 平台后端；路径按 `sys.frozen`/`sys._MEIPASS` 分叉
 - **把 WebView2 运行时也随包分发**（KLine `installer_source/`）；Evergreen/Fixed 的取舍与随包文件清单见阶段 1 的分发文档，PyInstaller 冻结细则见 [pywebview 官方冻结文档](pywebview/docs/guide/freezing.md)
 - **许可证合规**：引入 AGPL 项目（如 PPX）注意强 copyleft
-- **PyInstaller 打包集成（pywebview 专属：后端 hidden-import / WebView2 / pythonnet / 冻结态路径 / sidecar / 窗口质检 / 构建隔离）见 [07 PyInstaller 集成](官方案例解读/05-打包与完整项目.md)**；通用打包原理与 Inno Setup 安装包制作按 [PyInstaller 官方文档](https://pyinstaller.org/en/stable/) 与 [Inno Setup 官方文档](https://jrsoftware.org/ishelp/) 取舍。
-- **构建隔离**：静态校验 → 版本三处同步 → 全新临时目录出包 → 安装包先落临时区再回拷 → 优雅退出（否则占用态 `WinError 5/32`）；见 [07](官方案例解读/05-打包与完整项目.md) 的构建隔离节。
+- **PyInstaller 打包集成（pywebview 专属：后端 hidden-import / WebView2 / pythonnet / 冻结态路径 / sidecar / 窗口质检 / 构建隔离）见 [打包与冻结](官方案例解读/05-打包与冻结.md)**；通用打包原理与 Inno Setup 安装包制作按 [PyInstaller 官方文档](https://pyinstaller.org/en/stable/) 与 [Inno Setup 官方文档](https://jrsoftware.org/ishelp/) 取舍。
+- **构建隔离**：静态校验 → 版本三处同步 → 全新临时目录出包 → 安装包先落临时区再回拷 → 优雅退出（否则占用态 `WinError 5/32`）；见 [07](官方案例解读/05-打包与冻结.md) 的构建隔离节。
 
 若要把分发做到 Windows 安装器层面，[自托管内容](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/self-hosting.md) 说明不依赖外网的托管做法，[发布到 UWP 商店](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/publish-uwp-app-store.md) 覆盖商店渠道；真正的安装包编排可从 [部署示例索引](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/deployment-samples.md) 进入，按技术栈挑 [VS installer 部署示例](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/wv2deploymentvsinstallersample.md)、[WiX Burn 部署示例](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/wv2deploymentwixburnbundlesample.md) 或 [WiX 自定义动作示例](docs/Microsoft%20Edge%20WebView2%20Runtime/samples/wv2deploymentwixcustomactionsample.md)，它们与本技能推荐的 Inno Setup 路线同属「把运行时与安装逻辑打包成单一交付物」的工程手法。
-- 原生窗口深参考（只记上游 `pywebview/docs/` 缺失项，按问题快速定位）：建窗顺序 / gui 取值 / 事件实例性与窗口居中回归查 [01 窗口与生命周期](源码解读/01-模块地图与行为路由.md)；`pywebviewready` 就绪 / state 竞态与订阅 / 求值通道版本坑 / js_api 精细控制查 [02 JS↔Python 桥接](官方案例解读/01-桥接与求值.md)；DOM API / settings 默认值 / 透明三坑 / 静态与动态拖拽区 / 形态裁剪 / 首帧遮罩查 [03 DOM 与样式](官方案例解读/03-内容与DOM.md)；对话框菜单拖放下载 Cookie 的勘误、托盘两路径、任务栏 / 全局热键两方案选型查 [04 原生交互](官方案例解读/04-原生与系统集成.md)；自有框架服务启动顺序 / 就绪等待 / 端口竞争查 [05 服务与窗口集成](官方案例解读/05-打包与完整项目.md)；质检工具分工 / 截图边界 / 能力探针查 [06 窗口质检](源码解读/04-测试套件断言.md)
+- 原生窗口深参考（只记上游 `pywebview/docs/` 缺失项，按问题快速定位）：建窗顺序 / gui 取值 / 事件实例性与窗口居中回归查 [窗口与生命周期](源码解读/01-模块地图与行为路由.md)；`pywebviewready` 就绪 / state 竞态与订阅 / 求值通道版本坑 / js_api 精细控制查 [桥接与求值](官方案例解读/01-桥接与求值.md)；DOM API / settings 默认值 / 透明三坑 / 静态与动态拖拽区 / 形态裁剪 / 首帧遮罩查 [内容与 DOM](官方案例解读/03-内容与DOM.md)；对话框菜单拖放下载 Cookie 的勘误、托盘两路径、任务栏 / 全局热键两方案选型查 [原生与系统集成](官方案例解读/04-原生与系统集成.md)；自有框架服务启动顺序 / 就绪等待 / 端口竞争查 [服务与完整项目](官方案例解读/06-服务与完整项目.md)；质检工具分工 / 截图边界 / 能力探针查 [测试与质检](源码解读/04-测试套件断言.md)
 
 ### 阶段 11 · 调试与排障
 
 - `webview.start(debug=True)` 开 DevTools；`REMOTE_DEBUGGING_PORT` 外接 Playwright / Chrome DevTools；调试手段与常见问题见 [pywebview 官方调试文档](pywebview/docs/guide/debugging.md) 与 [FAQ](pywebview/docs/guide/faq.md)；WebView2 性能瓶颈定位与工具见 [WebView2 官方性能文档](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/performance.md)
-- **CDP 是调试/自动化的核心工具**（贯穿阶段 9 的 UI 自动化与本阶段的排障）：外部工具靠它截图、读 DOM、注入操作、接管运行中窗口，是 pywebview 桌面壳里唯一能「看见并驱动真实窗口」的通道。`debug=True`/F12 只开 DevTools 界面，**不等于对外暴露 CDP 端口**；外部工具（Playwright/MCP）接管须显式开 `--remote-debugging-port`。pywebview 侧设 `webview.settings['REMOTE_DEBUGGING_PORT']`（start 前、只读字典改已有键）即可。复用既有调试端口时，须按 [01 窗口与生命周期](源码解读/01-模块地图与行为路由.md) 的「复用旧壳的 CDP 握手判据」做页面级求值探活：`/json/version` 200 不等于页面就绪，探活失败要报错退出而非叠加双壳。官方 CDP 三种用法、NuGet 包弃用与 F12≠端口的完整辨析见 [pywebview-mcp 解读](开源社区案例解读/08-pywebview-mcp.md) 与 [WebView2 官方 CDP 文档](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)；其中①进程内 `CallDevToolsProtocolMethodAsync`（无端口暴露面、本进程补能力）的调用配方——UI 线程投递 + holder dict + JSON 字符串参数——见 [04 原生交互](官方案例解读/04-原生与系统集成.md) 的「进程内 CDP 调用配方」节
-- **`evaluate_js` 卡住**：`closing`/`destroy` 前后别调（窗口销毁时同步等待会挂），用 `run_js`（不取结果）或超时检测兜底（StellarHub）；普通回调里偶发卡 60 秒是 4/5.x 的版本相关坑，6.2.1 实测毫秒级，先用探针计时定性再改架构（见 [02 JS↔Python 桥接](官方案例解读/01-桥接与求值.md)）
+- **CDP 是调试/自动化的核心工具**（贯穿阶段 9 的 UI 自动化与本阶段的排障）：外部工具靠它截图、读 DOM、注入操作、接管运行中窗口，是 pywebview 桌面壳里唯一能「看见并驱动真实窗口」的通道。`debug=True`/F12 只开 DevTools 界面，**不等于对外暴露 CDP 端口**；外部工具（Playwright/MCP）接管须显式开 `--remote-debugging-port`。pywebview 侧设 `webview.settings['REMOTE_DEBUGGING_PORT']`（start 前、只读字典改已有键）即可。复用既有调试端口时，须按 [窗口与生命周期](源码解读/01-模块地图与行为路由.md) 的「复用旧壳的 CDP 握手判据」做页面级求值探活：`/json/version` 200 不等于页面就绪，探活失败要报错退出而非叠加双壳。官方 CDP 三种用法、NuGet 包弃用与 F12≠端口的完整辨析见 [pywebview-mcp 解读](开源社区案例解读/08-pywebview-mcp.md) 与 [WebView2 官方 CDP 文档](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/chromium-devtools-protocol.md)；其中①进程内 `CallDevToolsProtocolMethodAsync`（无端口暴露面、本进程补能力）的调用配方——UI 线程投递 + holder dict + JSON 字符串参数——见 [原生与系统集成](官方案例解读/04-原生与系统集成.md) 的「进程内 CDP 调用配方」节
+- **`evaluate_js` 卡住**：`closing`/`destroy` 前后别调（窗口销毁时同步等待会挂），用 `run_js`（不取结果）或超时检测兜底（StellarHub）；回调内同步求值是否互等等于所用版本的线程模型，先用 `scripts/pywebview_capability_probe.py` 计时定性再改架构（见 [桥接与求值](官方案例解读/01-桥接与求值.md)）
 
-往深处排障时，先按 [WebView2 开发最佳实践总纲](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/developer-guide.md) 对号入座，再沿 [WebView2 进程模型](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/process-model.md) 与 [平台组件](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/platform-components.md) 理解多进程与 UDF 的关系，遇到版本能力差异查 [SDK/Runtime 版本与特征检测](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/versioning.md) 与 pywebview 的 [版本破坏性变更](pywebview/docs/guide/migration.md)，并顺着 [版本公告索引](pywebview/docs/blog/README.md) 及 [v3](pywebview/docs/blog/pywebview3.md)、[v5](pywebview/docs/blog/pywebview5.md)、[v6](pywebview/docs/blog/pywebview6.md) 核对变化来龙去脉，WebView2 逐版本变更则直接进 `docs/Microsoft Edge WebView2 Runtime/release-notes/` 按 SDK、Runtime 或日期检索，不靠猜；涉及原生细节时按 [Win32 API 约定](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/win32-api-conventions.md)、[窗口化 vs 可视化承载](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/windowed-vs-visual-hosting.md)、[多 profile 支持](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/multi-profile-support.md) 和 [用户数据文件夹位置/生命周期/清理](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/user-data-folder.md) 定位，需要实验性开关或抢先验证新特性时查 [浏览器特性开关](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/webview-features-flags.md)、[设置预览通道](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/set-preview-channel.md) 与 [预发布测试](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/prerelease-testing.md)；若要在底层拦截或改写网络请求，[WebResourceRequested](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/webresourcerequested.md) 明确它是 low-level 最后手段，优先用简单 API，而终端用户侧的高频疑问见 [终端用户 FAQ](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/end-user-faq.md)。若排障到尽头确认缺陷在 pywebview 库本身，则沿 [贡献指南](pywebview/docs/contributing/README.md) 走 [提 bug](pywebview/docs/contributing/bug_reporting.md) 反馈，或从 [库开发](pywebview/docs/contributing/development.md)、[文档贡献](pywebview/docs/contributing/documentation.md)、[发版](pywebview/docs/contributing/release.md) 参与修复与发布，也可通过 [捐赠](pywebview/docs/contributing/donating.md) 支持上游维护，从而让排障闭环回到上游而非停在本机绕过。
+往深处排障时，先按 [WebView2 开发最佳实践总纲](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/developer-guide.md) 对号入座，再沿 [WebView2 进程模型](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/process-model.md) 与 [平台组件](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/platform-components.md) 理解多进程与 UDF 的关系，遇到版本能力差异查 [SDK/Runtime 版本与特征检测](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/versioning.md) 与 pywebview 的 [版本破坏性变更](pywebview/docs/guide/migration.md)，并顺着 [版本公告索引](pywebview/docs/blog/README.md) 及 [v3](pywebview/docs/blog/pywebview3.md)、[v5](pywebview/docs/blog/pywebview5.md)、[v6](pywebview/docs/blog/pywebview6.md) 核对变化来龙去脉，WebView2 逐版本变更则直接进 `docs/Microsoft Edge WebView2 Runtime/release-notes/` 按 SDK、Runtime 或日期检索，不靠猜；涉及原生细节时按 [Win32 API 约定](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/win32-api-conventions.md)、[窗口化 vs 可视化承载](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/windowed-vs-visual-hosting.md)、[多 profile 支持](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/multi-profile-support.md) 和 [用户数据文件夹位置/生命周期/清理](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/user-data-folder.md) 定位，需要实验性开关或抢先验证新特性时查 [浏览器特性开关](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/webview-features-flags.md)、[设置预览通道](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/set-preview-channel.md) 与 [预发布测试](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/prerelease-testing.md)；若要在底层拦截或改写网络请求，[WebResourceRequested](docs/Microsoft%20Edge%20WebView2%20Runtime/how-to/webresourcerequested.md) 明确它是 low-level 最后手段，优先用简单 API，而终端用户侧的高频疑问见 [终端用户 FAQ](docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/end-user-faq.md)。若排障到尽头确认缺陷在 pywebview 库本身，则沿 [贡献指南](pywebview/docs/contributing/README.md) 走 [提 bug](pywebview/docs/contributing/bug_reporting.md) 反馈，或从 [库开发](pywebview/docs/contributing/development.md)、[文档贡献](pywebview/docs/contributing/documentation.md)、[发版](pywebview/docs/contributing/release.md) 参与修复与发布，也可通过 [捐赠](pywebview/docs/contributing/donating.md) 支持上游维护，从而让排障闭环回到上游而非停留在临时绕过。
 

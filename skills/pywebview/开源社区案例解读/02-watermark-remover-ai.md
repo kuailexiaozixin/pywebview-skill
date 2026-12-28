@@ -29,7 +29,7 @@ ui/index.html（45 处 pywebview 引用）
 1. **运行时配置**（`main()` 首行 `configure_runtime()`）：设置冻结态（PyInstaller）的路径、编码、环境变量，保证后续 `APP_ROOT`/`python_executable` 在打包后仍指向正确位置。
 2. **Api 构造即启动模型准备**：`Api.__init__` 里 `self._models = ModelPreparation(); self._models.start(check=True)`——`check=True` 表示只校验不下载，避免起窗就拉大模型。模型状态机（ready/downloading/error）由 `get_model_status()` 暴露给前端。
 3. **隐藏起窗**：`create_window(..., hidden=hidden, min_size=(800,600), background_color='#050505')`。`hidden=True` 让窗口先不显示，配合 `start(startup, args=(window, api))` 在启动钩子里做初始化，等准备完再显示，避免白屏/空壳。
-4. **关闭即清理**：`window.events.closed += api._close`——`_close` 置 `_closed=True`、调 `stop_processing()` 杀子进程、`_models.close()` 释放模型资源。对应 [01 窗口与生命周期](../源码解读/01-模块地图与行为路由.md) 的事件纪律。
+4. **关闭即清理**：`window.events.closed += api._close`——`_close` 置 `_closed=True`、调 `stop_processing()` 杀子进程、`_models.close()` 释放模型资源。对应 [窗口与生命周期](../源码解读/01-模块地图与行为路由.md) 的事件纪律。
 
 ## 四、核心机制链二：一次处理任务的完整流转
 

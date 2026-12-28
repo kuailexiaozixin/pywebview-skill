@@ -28,20 +28,20 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 | 类别 | 工具 | 作用 | 通道 |
 | --- | --- | --- | --- |
-| 截图 | `screenshot(element_id)`（`:250`） | 整页或指定元素截图，元素 id 经 bridge 取 bounds 做 clip | B |
-| DOM 读取 | `get_dom_tree()`（`:265`）、`get_element_info(id)`（`:275`）、`get_app_state()`（`:281`） | 读 DOM 树 / 单元素详情 / 应用状态 | A |
-| DOM 查找 | `find_element(...)`（`:287`） | 按 tag/text/visible/enabled 等条件找元素，返回 mcp id + bounds | A |
-| DOM 操作 | `click`（`:324`）、`double_click`（`:347`）、`type_text`（`:358`）、`press_key`（`:370`）、`scroll`（`:379`） | 点击/双击/输入/按键/滚动，均走注入页 JS | A |
-| 日志 | `get_logs(n)`（`:393`）、`get_app_output(port,n)`（`:399`） | 读捕获的 app 日志 / 日志文件尾部 | C |
-| 任意代码 | `eval_python(code)`（`:413`）、`eval_js(code)`（`:423`） | app 进程 eval/exec（注入 window/webview/api）/ 直接执行 JS | A/C |
-| API 直调 | `call_api(method,args,kwargs)`（`:429`） | 跳过 DOM 直接 `getattr(js_api, method)` 调用 | A |
-| 启动引导 | `get_launch_help()`（`:444`）、`launch_app(...)`（`:467`） | 获取启动提示 / 隔离注入启动目标 app | C |
-| 等待 | `wait_until_ready(timeout,quiet_ms)`（`:691`）、`wait_for_idle(timeout,quiet_ms)`（`:707`） | 等多维就绪 / 等 UI 静止 | A |
-| 状态 | `get_app_status(port)`（`:723`） | 进程存活/退出码/桥可达的综合状态 | C |
-| 动作 | `list_actions()`（`:751`）、`trigger_action(name,text)`（`:757`） | 列出 app 暴露的动作 / 触发某动作 | A |
-| 生命周期 | `stop_app(port)`（`:768`） | 先请 app 优雅退出、超时杀进程树 | C |
+| 截图 | `screenshot(element_id)` | 整页或指定元素截图，元素 id 经 bridge 取 bounds 做 clip | B |
+| DOM 读取 | `get_dom_tree()`、`get_element_info(id)`、`get_app_state()` | 读 DOM 树 / 单元素详情 / 应用状态 | A |
+| DOM 查找 | `find_element(...)` | 按 tag/text/visible/enabled 等条件找元素，返回 mcp id + bounds | A |
+| DOM 操作 | `click`、`double_click`、`type_text`、`press_key`、`scroll` | 点击/双击/输入/按键/滚动，均走注入页 JS | A |
+| 日志 | `get_logs(n)`、`get_app_output(port,n)` | 读捕获的 app 日志 / 日志文件尾部 | C |
+| 任意代码 | `eval_python(code)`、`eval_js(code)` | app 进程 eval/exec（注入 window/webview/api）/ 直接执行 JS | A/C |
+| API 直调 | `call_api(method,args,kwargs)` | 跳过 DOM 直接 `getattr(js_api, method)` 调用 | A |
+| 启动引导 | `get_launch_help()`、`launch_app(...)` | 获取启动提示 / 隔离注入启动目标 app | C |
+| 等待 | `wait_until_ready(timeout,quiet_ms)`、`wait_for_idle(timeout,quiet_ms)` | 等多维就绪 / 等 UI 静止 | A |
+| 状态 | `get_app_status(port)` | 进程存活/退出码/桥可达的综合状态 | C |
+| 动作 | `list_actions()`、`trigger_action(name,text)` | 列出 app 暴露的动作 / 触发某动作 | A |
+| 生命周期 | `stop_app(port)` | 先请 app 优雅退出、超时杀进程树 | C |
 
-**应用内 HTTP 桥路由**（`bridge.py` 的 `_Handler.do_GET`/`do_POST`，`:263-336`）：GET 有 `/screenshot`（只回 CDP 元数据）、`/dom`、`/element/{id}`、`/logs`、`/app`、`/health`、`/ready`、`/idle`、`/actions`；POST 有 `/element/{id}/click`、`/element/{id}/type`、`/click`（坐标）、`/key`、`/scroll`、`/find`、`/eval`、`/py_eval`、`/api`、`/action`。**关键设计**：`/health` 刻意不调 `evaluate_js`（`:207-211` 的 `_health` 只回 `{ok,bridge,has_window}`），UI 线程忙时仍能应答——这是「探活在忙时不阻塞」的范本。
+**应用内 HTTP 桥路由**（`bridge.py` 的 `_Handler.do_GET`/`do_POST`，）：GET 有 `/screenshot`（只回 CDP 元数据）、`/dom`、`/element/{id}`、`/logs`、`/app`、`/health`、`/ready`、`/idle`、`/actions`；POST 有 `/element/{id}/click`、`/element/{id}/type`、`/click`（坐标）、`/key`、`/scroll`、`/find`、`/eval`、`/py_eval`、`/api`、`/action`。**关键设计**：`/health` 刻意不调 `evaluate_js`（ 的 `_health` 只回 `{ok,bridge,has_window}`），UI 线程忙时仍能应答——这是「探活在忙时不阻塞」的范本。
 
 **注入页 JS 模板**（`dom_scripts.py`，16 个）：`INIT_SCRIPT`/`MCP_ID_FN`/`ELEMENT_SUMMARY_FN` 是公共前缀，`DOM_TREE`/`ELEMENT_INFO`/`FIND_ELEMENTS`/`CLICK_ELEMENT`/`CLICK_COORD`/`TYPE_TEXT`/`PRESS_KEY`/`SCROLL`/`LIST_ACTIONS`/`TRIGGER_ACTION`/`READY_STATE`/`IDLE_STATE`/`APP_STATE` 是具体模板；参数一律用 `% json.dumps(...)` 填充（`ensure_ascii=True` 把中文转 `\uXXXX`、引号转义，防 U+2028/2029 破坏 JS 字面量）。
 
@@ -122,7 +122,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 3. **MCP 工具层**（`server.py`）：`screenshot()`、`get_dom_tree()`、`click()`、`type_text()`等 `@mcp.tool()` 装饰器暴露给 AI agent；每个工具转调应用内 bridge 的 HTTP 端点（`_get`/`_post`，第 165/177 行）。
 
-4. **截图走 CDP**（`server.py`）：`capture_screenshot` 来自 `cdp.py`，经 `ensure_webview2_cdp_flags`启用 CDP——绕开合成层截图的空洞问题（呼应 [04 原生交互](../官方案例解读/04-原生与系统集成.md) 的截图坑）。
+4. **截图走 CDP**（`server.py`）：`capture_screenshot` 来自 `cdp.py`，经 `ensure_webview2_cdp_flags`启用 CDP——绕开合成层截图的空洞问题（呼应 [原生与系统集成](../官方案例解读/04-原生与系统集成.md) 的截图坑）。
 
 **链条结论**：`AI agent → MCP tool → HTTP 请求 → 应用内 bridge._eval_js → window.evaluate_js → DOM 操作/截图`。零改源码的关键：bridge 是可选注入的旁路，应用本身不知情——这是"外部客户端集成"路线的范本。
 
@@ -154,7 +154,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 ### 续-1 就绪判定与健康探针
 
-**源码机制**：`_ready_from(dom_ready, has_content, pywebview_ready, idle_ms, quiet_ms)`（`bridge.py`）是纯函数——`return dom_ready and has_content and pywebview_ready and idle_ms >= quiet_ms`，四条件全满足才 ready。纯函数设计让它可脱离 pywebview 单测。`/ready` 端点（`:283`）把注入页 `READY_STATE` 采集的四个原始信号喂给它；`/health`（`:207-211`）则**刻意不碰 evaluate_js**，只回 `{ok, bridge, has_window}`。
+**源码机制**：`_ready_from(dom_ready, has_content, pywebview_ready, idle_ms, quiet_ms)`（`bridge.py`）是纯函数——`return dom_ready and has_content and pywebview_ready and idle_ms >= quiet_ms`，四条件全满足才 ready。纯函数设计让它可脱离 pywebview 单测。`/ready` 端点把注入页 `READY_STATE` 采集的四个原始信号喂给它；`/health`则**刻意不碰 evaluate_js**，只回 `{ok, bridge, has_window}`。
 
 **借鉴方案**：从源码直接 import `_ready_from` 跑断言——`True/True/True/idle=800/quiet=500 → True`、pywebview 未就绪 → False、idle 不够安静 → False；`_health()` 返回结构。**纪律**：给桌面 app 做自动化驱动时，就绪判定要多维（DOM 完成 + 有内容 + API 就绪 + UI 静止），别只等 `load` 事件；健康探针必须独立于会阻塞的 API，否则 UI 线程卡在原生对话框时探活也会挂。
 
@@ -170,7 +170,7 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 ### 续-4 能力分通道的架构经验（○ 中价值）
 
-**源码机制**：截图走 CDP（`cdp.py` + `cdp_env.py`，仅 edgechromium/qt），其余操作走 `evaluate_js`（全平台）；README 明确「有 js_api 时优先 `call_api()` 而非模拟点击」。`utils` 侧还有 `_request_with_retry`（`:146`）/`_should_retry`（`:130`）/`_bridge_gone`（`:213`）区分「临时抖动」与「桥真的没了」，以及 `_kill_proc_tree`（`:187`）优雅退出优先、超时强杀。
+**源码机制**：截图走 CDP（`cdp.py` + `cdp_env.py`，仅 edgechromium/qt），其余操作走 `evaluate_js`（全平台）；README 明确「有 js_api 时优先 `call_api()` 而非模拟点击」。`utils` 侧还有 `_request_with_retry`/`_should_retry`/`_bridge_gone`区分「临时抖动」与「桥真的没了」，以及 `_kill_proc_tree`优雅退出优先、超时强杀。
 
 **借鉴方案**：给 pywebview 应用做自动化/测试工具时，照此把「看」（截图）与「操作」（DOM/API）拆成独立通道并各自标注平台边界；重试逻辑要区分临时抖动与永久失联；停止进程先礼（请求 `window.destroy()`）后兵（杀进程树）。**纪律**：`eval_python` 在 app 进程执行任意代码，仅限本地可信调试，绝不能暴露到网络——这是借鉴时最该守住的安全线。
 
@@ -184,36 +184,36 @@ pywebview_mcp/server.py（FastMCP server，独立进程）
 
 | 符号 | 职责 |
 | --- | --- |
-| `_patch_webview`（`:18`） | monkey-patch `webview.create_window`（调 `register_window` 记 window/js_api）+ `webview.start`（设 `REMOTE_DEBUGGING_PORT`，`_wrapped` 里 `install_bridge` 后调原 func）；先 `ensure_webview2_cdp_flags` |
-| `main`（`:65`） | 解析 argv，支持 `<script.py>` / `-m <module>`（`runpy.run_path`/`run_module`），先 `_patch_webview` 再执行目标 |
+| `_patch_webview` | monkey-patch `webview.create_window`（调 `register_window` 记 window/js_api）+ `webview.start`（设 `REMOTE_DEBUGGING_PORT`，`_wrapped` 里 `install_bridge` 后调原 func）；先 `ensure_webview2_cdp_flags` |
+| `main` | 解析 argv，支持 `<script.py>` / `-m <module>`（`runpy.run_path`/`run_module`），先 `_patch_webview` 再执行目标 |
 
-patch 链里的 `_patched_create_window`（`:29`）与 `_patched_start`（`:34`）是两个替换函数；`start` 内部的 `_wrapped`（`:40`）是核心——它从 `wrapped_args`/`args`/`webview.windows`/`active_window()` 四处兜底找 window，确保任何调用形态都能拿到窗口装桥。
+patch 链里的 `_patched_create_window`与 `_patched_start`是两个替换函数；`start` 内部的 `_wrapped`是核心——它从 `wrapped_args`/`args`/`webview.windows`/`active_window()` 四处兜底找 window，确保任何调用形态都能拿到窗口装桥。
 
 ### bridge.py — 应用内 HTTP 桥（35 符号）
 
-- **纯函数/状态**：`_ready_from`（`:34`，四条件就绪）、`_eval_js`（`:61`，`window.evaluate_js` + 超时 + 主线程阻塞诊断）、`_screenshot_meta`（`:98`，元素 bounds→clip）、`_health`（`:206`，不碰 evaluate_js 的即时探活）、`_quit`（`:215`，window.destroy）、`_py_eval`（`:222`，app 进程 eval/exec 注入 window/webview/api）、`_run_js`（`:239`）、`_call_api`（`:245`，getattr(js_api,method)）。
-- **日志**：`_LogCapture`（`:44`）+ `emit`（`:45`，logging.Handler，500 条上限）。
-- **DOM 操作转调**（全走 `dom_scripts` 模板 + `_eval_js`）：`_dom_tree`（`:127`）、`_element_info`（`:131`）、`_find`（`:135`）、`_click_element`（`:139`）、`_double_click_element`（`:144`）、`_click_coord`（`:149`）、`_type_text`（`:153`）、`_press_key`（`:159`）、`_scroll`（`:163`）、`_list_actions`（`:172`）、`_trigger_action`（`:176`）、`_readiness`（`:180`）、`_idle`（`:194`）、`_app_info`（`:198`）。
-- **HTTP 层**：`_Handler`（`:263`）+ `log_message`（`:266`，静默）/`_send`（`:269`，JSON 响应）/`_body`（`:277`，读请求体）/`do_GET`（`:281`，9 个路由）/`do_POST`（`:313`，9 个路由）；`_ThreadedHTTP`（`:351`，ThreadingHTTPServer）。
-- **公共 API**：`register_window`（`:360`，记录 window/js_api）、`install_bridge`（`:368`，挂 LogCapture + 预注入 INIT_SCRIPT + 起 HTTP 线程）、`reset_for_tests`（`:408`，清模块状态）。
+- **纯函数/状态**：`_ready_from`（，四条件就绪）、`_eval_js`（，`window.evaluate_js` + 超时 + 主线程阻塞诊断）、`_screenshot_meta`（，元素 bounds→clip）、`_health`（，不碰 evaluate_js 的即时探活）、`_quit`（，window.destroy）、`_py_eval`（，app 进程 eval/exec 注入 window/webview/api）、`_run_js`、`_call_api`（，getattr(js_api,method)）。
+- **日志**：`_LogCapture`+ `emit`（，logging.Handler，500 条上限）。
+- **DOM 操作转调**（全走 `dom_scripts` 模板 + `_eval_js`）：`_dom_tree`、`_element_info`、`_find`、`_click_element`、`_double_click_element`、`_click_coord`、`_type_text`、`_press_key`、`_scroll`、`_list_actions`、`_trigger_action`、`_readiness`、`_idle`、`_app_info`。
+- **HTTP 层**：`_Handler`+ `log_message`（，静默）/`_send`（，JSON 响应）/`_body`（，读请求体）/`do_GET`（，9 个路由）/`do_POST`（，9 个路由）；`_ThreadedHTTP`（，ThreadingHTTPServer）。
+- **公共 API**：`register_window`（，记录 window/js_api）、`install_bridge`（，挂 LogCapture + 预注入 INIT_SCRIPT + 起 HTTP 线程）、`reset_for_tests`（，清模块状态）。
 
 ### cdp.py + cdp_env.py — 截图通道（3 符号）
 
-- `pick_cdp_page_target`（`:12`，按 url_hint 选 page target，跳过 worker、无匹配回退候选）、`capture_screenshot`（`:32`，`/json` 拿 targets → WebSocket `Page.captureScreenshot` → base64 解码；`header=["Origin: http://127.0.0.1"]` 绕过 CDP 源校验）。
+- `pick_cdp_page_target`（，按 url_hint 选 page target，跳过 worker、无匹配回退候选）、`capture_screenshot`（，`/json` 拿 targets → WebSocket `Page.captureScreenshot` → base64 解码；`header=["Origin: http://127.0.0.1"]` 绕过 CDP 源校验）。
 - `ensure_webview2_cdp_flags`（`cdp_env.py`，`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 追加 `--remote-allow-origins=*`，必须在环境创建前设）。
 
 ### launch.py — 隔离注入与启动（12 符号）
 
-`mcp_package_spec`（`:61`）、`_use_with_launch`（`:65`，opt-in `uv run --with` 慢路径）、`_package_dir`（`:70`）、`inject_root_for`（`:88`，白名单拷桥模块到隔离目录）、`bridge_package_root`（`:111`）、`launch_argv`（`:122`）、`launch_env_overrides`（`:154`，覆盖 PYTHONPATH 不继承 server 的）、`child_creationflags`（`:167`，Windows CREATE_NO_WINDOW）、`launch_error`（`:174`，agent 友好报错 + hints）、`validate_project_root`（`:182`）、`resolve_entry_script`（`:191`）、`prepare_launch`（`:203`，校验并返回 argv/cwd/script/env 或错误 JSON）。白名单 `_INJECT_FILES`：`__init__.py`/`__main__.py`/`bridge.py`/`cdp_env.py`/`dom_scripts.py`——**绝不拷 server.py/cdp.py（server 侧依赖）进 app**。
+`mcp_package_spec`、`_use_with_launch`（，opt-in `uv run --with` 慢路径）、`_package_dir`、`inject_root_for`（，白名单拷桥模块到隔离目录）、`bridge_package_root`、`launch_argv`、`launch_env_overrides`（，覆盖 PYTHONPATH 不继承 server 的）、`child_creationflags`（，Windows CREATE_NO_WINDOW）、`launch_error`（，agent 友好报错 + hints）、`validate_project_root`、`resolve_entry_script`、`prepare_launch`（，校验并返回 argv/cwd/script/env 或错误 JSON）。白名单 `_INJECT_FILES`：`__init__.py`/`__main__.py`/`bridge.py`/`cdp_env.py`/`dom_scripts.py`——**绝不拷 server.py/cdp.py（server 侧依赖）进 app**。
 
 ### server.py — MCP 工具层（37 符号）
 
-- **HTTP/日志/重试助手**：`_get_client`（`:43`）、`_app_log_path`（`:54`）、`_read_log_tail`（`:58`）、`_bridge_unreachable_error`（`:103`）、`_bridge_http_error`（`:111`）、`_should_retry`（`:130`）、`_app_status_from`（`:134`）、`_request_with_retry`（`:146`）、`_get`（`:165`）、`_post`（`:177`）；**进程清理**：`_kill_proc_tree`（`:187`）、`_bridge_gone`（`:213`）、`_request_app_quit`（`:217`）。
-- **22 个 `@mcp.tool()`**：`screenshot`（`:250`）、`get_dom_tree`（`:265`）、`get_element_info`（`:275`）、`get_app_state`（`:281`）、`find_element`（`:287`）、`click`（`:324`）、`double_click`（`:347`）、`type_text`（`:358`）、`press_key`（`:370`）、`scroll`（`:379`）、`get_logs`（`:393`）、`get_app_output`（`:399`）、`eval_python`（`:413`）、`eval_js`（`:423`）、`call_api`（`:429`）、`get_launch_help`（`:444`）、`launch_app`（`:467`）、`wait_until_ready`（`:691`）、`wait_for_idle`（`:707`）、`get_app_status`（`:723`）、`list_actions`（`:751`）、`trigger_action`（`:757`）、`stop_app`（`:768`）；入口 `main`（`:795`）。
+- **HTTP/日志/重试助手**：`_get_client`、`_app_log_path`、`_read_log_tail`、`_bridge_unreachable_error`、`_bridge_http_error`、`_should_retry`、`_app_status_from`、`_request_with_retry`、`_get`、`_post`；**进程清理**：`_kill_proc_tree`、`_bridge_gone`、`_request_app_quit`。
+- **22 个 `@mcp.tool()`**：`screenshot`、`get_dom_tree`、`get_element_info`、`get_app_state`、`find_element`、`click`、`double_click`、`type_text`、`press_key`、`scroll`、`get_logs`、`get_app_output`、`eval_python`、`eval_js`、`call_api`、`get_launch_help`、`launch_app`、`wait_until_ready`、`wait_for_idle`、`get_app_status`、`list_actions`、`trigger_action`、`stop_app`；入口 `main`。
 
 ### __init__.py
 
-`__getattr__`（`:4`，惰性导出，避免 import 时触发重依赖）。
+`__getattr__`（，惰性导出，避免 import 时触发重依赖）。
 
 > **覆盖率**：以上附录 + 正文工具清单与三条机制链，覆盖了 `pywebview_mcp/` 全部源码文件的全部符号。tests/ 是验证代码（非工具本体），不在「项目代码」范围。
 
