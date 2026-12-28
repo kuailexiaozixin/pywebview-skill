@@ -1,5 +1,5 @@
 ﻿{
-  "_comment": "pywebview 技能上游锁定清单。pywebview/、pywebview-react-boilerplate/ 与 examples/ 下各子目录为上游快照（禁止手改），scripts/sync_upstream.py 依据本文件检测并整体替换；exclude 列表在同步替换前剔除无用文件，不影响 pywebview 运行功能代码。SKILL.md / references/ 为自研编排文件，绝不随上游替换。例外：开源社区案例/PPX/ 为手工策展摘录（上游 pangao1990/PPX 内嵌恶意 dropper，仅取干净 ppx_py 框架包），不在此清单登记、不随 sync_upstream.py 同步。",
+  "_comment": "pywebview 技能上游锁定清单。pywebview/ 与 开源社区案例/ 下各登记子目录为上游快照（禁止手改），根目录 sync_upstream.py 依据本文件检测并整体替换；exclude 列表在同步替换前剔除无用文件，不影响 pywebview 运行功能代码。SKILL.md / README.md / SYNCLOG.md / 根目录三份同步机制脚本为自研编排文件，绝不随上游替换。例外：开源社区案例/PPX/ 为手工策展摘录（上游 pangao1990/PPX 内嵌恶意 dropper，仅取干净 ppx_py 框架包），不在此清单登记、不随 sync_upstream.py 同步。",
   "exclude": {
     "pywebview-core": {
       "mandatory": [
@@ -147,7 +147,7 @@
       "ref": "master",
       "pinned_sha": "3b5606715bb35467d96a3d831de37b920af4e993",
       "last_synced": "2026-12-20",
-      "snapshot_sha256": "550b1a6dac0be41cd8e89da85d9612dfa48d93ac9e2653b3d77243a27e89b500"
+      "snapshot_sha256": "fa0725532255c09cdd0c97fa63fcf952fd8d3415c96d365ffccf9f00d7a0f794"
     },
     {
       "id": "pywebview-react-boilerplate",
@@ -155,7 +155,8 @@
       "repo": "r0x0r/pywebview-react-boilerplate",
       "ref": "master",
       "pinned_sha": "355d5598ab18ad462e003c63379ed16fb25955e9",
-      "last_synced": "2026-11-26"
+      "last_synced": "2026-11-26",
+      "snapshot_sha256": "f46c72c88a550c95543cc6967b0e216c9181ca4c3c1f718874e068b85d2c3a91"
     },
     {
       "id": "stellarhub",
@@ -164,7 +165,7 @@
       "ref": "main",
       "pinned_sha": "539ff2ef459cadaf3c93a789109c86ac3d5e7d69",
       "last_synced": "2026-12-20",
-      "snapshot_sha256": "5fbd9d38edf699c0ab4ac9b8d5108648589f3a56a0f32725d0f4a78a9fb624cc"
+      "snapshot_sha256": "4a9afa817b153db11c433bf751b8651e9c0e97cb0c45d2d99c2f9a52eaa1f059"
     },
     {
       "id": "watermark-remover-ai",
@@ -172,7 +173,8 @@
       "repo": "D-Ogi/WatermarkRemover-AI",
       "ref": "main",
       "pinned_sha": "127108a5bff1b880ad34ba26ac8b60710b69bb3b",
-      "last_synced": "2026-11-26"
+      "last_synced": "2026-11-26",
+      "snapshot_sha256": "02843c4db87e75914b4ff5c013fb762534b5cdfe30fce3d1da6bce174f53f661"
     },
     {
       "id": "autorewarder",
@@ -181,7 +183,7 @@
       "ref": "main",
       "pinned_sha": "e2bd993ecd1400895afac9d3cddd2b18164ad1e4",
       "last_synced": "2026-12-26",
-      "snapshot_sha256": "b701a4b2e5fddf054f48ed17d6f6ce66f5de59b5907cf29f74645ccbc084004c"
+      "snapshot_sha256": "bca87cf30a045558fb36b33832bfdd0a190faeb4d94922301434cf327aa7bb2e"
     },
     {
       "id": "KLinePlayground",
@@ -190,7 +192,7 @@
       "ref": "master",
       "pinned_sha": "6b2166d4be2033025b7f50fa18d4eda8603e16ec",
       "last_synced": "2026-11-26",
-      "snapshot_sha256": "6df4cc4c45323ca31f930cccfffbba6460a0bf658e163bc4bca921752b90ba39"
+      "snapshot_sha256": "0c572c095a22ee3366a237ed0336255205e7ca3c6899dfae00c3028f4fc116bc"
     },
     {
       "id": "littodoo",
@@ -199,7 +201,7 @@
       "ref": "main",
       "pinned_sha": "bcd646a93a7ab496321379793caf45eac7449f2d",
       "last_synced": "2026-11-26",
-      "snapshot_sha256": "f53cf583722553983997ae5086715c1ae5fb9db237f46ba806c95cc753f06ac8"
+      "snapshot_sha256": "c8aa8c86ff3df4ffa02ab2410b46cb69d148376a9afd8fc45b882fd00a326572"
     },
     {
       "id": "pywebview-mcp",
@@ -208,7 +210,7 @@
       "ref": "master",
       "pinned_sha": "0da11a2671da04c4b48e1d8c2c87d6344b63d893",
       "last_synced": "2026-11-29",
-      "snapshot_sha256": "a460bd0fb3a1a7c6de940871a7907664c7572abc457c0f1d212d6271f67f55f7"
+      "snapshot_sha256": "436e1066692471ad12ca5aca5011ccacb850f8557f7bb0152bd818948a37e3c9"
     },
     {
       "id": "webview2-docs",
@@ -218,7 +220,7 @@
       "subpath": "microsoft-edge/webview2",
       "pinned_sha": "0376a376213321284a5d5e3923679c0d0ba4d1fd",
       "last_synced": "2026-12-20",
-      "snapshot_sha256": "9567a8b9050742b359e820d02d92c4b0f635e0895a2bd42df10e58129b9ba953",
+      "snapshot_sha256": "6318180684728398cad0c3b1f41a0624aa09a3dae3b51dc0b0d04f1b66a178d6",
       "_note": "微软官方 WebView2 一手文档（concepts/how-to/get-started/reference/platforms/samples/release-notes）。pywebview 底下就是 WebView2，此源是查原生机制/API 边界/企业分发策略的权威依据；references 与解读不重复其内容、只引用。三段式同步，剔除图片。"
     },
     {
@@ -229,7 +231,7 @@
       "subpath": "android_webview/docs",
       "pinned_sha": "f53a8936959fce3acfb5105b96af62e710f68f32",
       "last_synced": "2026-12-28",
-      "snapshot_sha256": "bb7c19df675e90b5553e2650c123eb74f429f69c7a5291da63b89da2a597f591",
+      "snapshot_sha256": "52d7dbadbfc404fad748d4ce866a0d341b6689af4b5c4277740fed8a386a5c66",
       "_note": "Chromium 官方 Android WebView 一手文档。pywebview 的 Android 后端直接封装 android.webkit.WebView（addJavascriptInterface / WebViewClient / CookieManager），此源是查 Java Bridge、线程模型、CORS 与文件访问、Cookie、Web 平台兼容性等原生机制的权威依据。三段式同步，剔除图片与仓库元数据。"
     }
   ]

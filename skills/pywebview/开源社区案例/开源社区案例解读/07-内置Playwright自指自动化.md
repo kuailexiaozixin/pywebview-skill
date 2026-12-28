@@ -1,6 +1,6 @@
 # 开源社区案例解读 · 内置 Playwright 自指自动化
 
-> 在宿主进程内用 Playwright 经 CDP 驱动自身窗口的方案。CDP 基础见 [进程内 CDP 调用](../../官方案例解读/09-进程内CDP调用.md)。
+> 在宿主进程内用 Playwright 经 CDP 驱动自身窗口的方案。CDP 基础见 [进程内 CDP 调用](../../官方案例解读/06-进程内CDP调用.md)。
 
 ## 内置 Playwright 自指自动化
 

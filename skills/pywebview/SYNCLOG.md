@@ -2,10 +2,13 @@
 
 ## 自研内容变更
 
-> 本区记录自研文档/脚本的改动，与下方上游快照同步条目分开。
+> 本区记录自研文档与根目录同步机制脚本的改动，与下方上游快照同步条目分开。
+> 注：2026-12-28 前条目中的 `references/`、`CODEMAP.md`、`examples/解读/`、`scripts/`、`templates/` 均为历史路径；其中 `references/`、`CODEMAP.md`、`templates/` 与 `scripts/` 下非同步脚本已移除，三份同步脚本已迁至根目录。
 
 | 日期 | 范围 | 变更摘要 |
 |---|---|---|
+| 2026-12-28 | `源码解读/03` / `官方案例解读/04` / `SKILL.md` / `sync_upstream.py` / `track_upstream.py` / `check_self_authored_contract.py` / `manifest.json` / `README.md` / `.gitignore` | 回流 WebView2 运行经验：诊断表补 4 行（159 白屏条件 `--no-sandbox`、私有模式关窗删目录异常、JS 回调同步建窗死锁、复用旧壳页面级 CDP 握手）；04 补 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 与 `--remote-allow-origins` 收敛口径；阶段 7 沉淀 token + host 白名单 + 最小 CDP 暴露面三件套；指纹改全文件 SHA-256 并由 track 复用唯一实现，补齐全部 10 源指纹；自研契约新增相对链接断链/越界、外部技能引用与本机路径检查（下限 575 条）；同步器支持快照缺失时补拉与非 Windows 保留备份；README 补开源首次同步说明，LICENSE 纳入自研资产 |
+| 2026-12-28 | `sync_upstream.py` / `track_upstream.py` / `check_self_authored_contract.py` / `SKILL.md` / `README.md` / `manifest.json` / `SYNCLOG.md` / `源码解读/03,05` / `官方案例解读/01` | 移除除上游同步机制外的全部自研脚本与模板；三份同步机制脚本迁至根目录并修正 `SKILL_ROOT`、运行命令与自研资产防覆盖清单；全量更新引用与诊断/质检口径 |
 | 2026-12-26 | `SKILL.md` / `references/01` / `scripts/check_self_authored_contract.py` / `scripts/track_upstream.py` | 补「复用旧壳的 CDP 握手判据」（页面级求值与不叠加双壳）；新增自研文件防覆盖契约并串入 `track_upstream.py` 第 4 线；解读文档复核随每次 sync 在 SYNCLOG 记录 |
 | 2026-12-21 | `SKILL.md` / `examples/解读/08,09` | 清除过程痕迹（时点标注/实测标签/PASS 叙事）与重复实证小结；08 补 CDP host 绑定坑与 Origin 两套方案、09 新增内置 Playwright 自指自动化 |
 | 2026-12-15 | `SKILL.md` / `CODEMAP.md` / `README.md` / `references/01-04,06-07` / `scripts/pywebview_capability_probe.py` | 校正托盘进程写法、HWND 取法、求值互等的版本定性；就近补入形态裁剪、首帧遮罩、投递纪律、原生外壳与构建隔离；阶段编排、诊断表与探针同步扩充；四项端到端实测通过 |
