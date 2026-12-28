@@ -48,9 +48,10 @@ UPSTREAM_ANCHORS = [
     "pywebview/webview/window.py",
 ]
 
+# README.md 是仓库根层文件：其相对链接按仓库树（skills/pywebview/…）书写，
+# 与本地 root-level 结构不同，不参与本地链接/独立性检查；仍在 SELF_AUTHORED 保护清单内。
 MARKDOWN_ROOTS = [
     "SKILL.md",
-    "README.md",
     "源码解读",
     "官方案例解读",
     "开源社区案例/开源社区案例解读",

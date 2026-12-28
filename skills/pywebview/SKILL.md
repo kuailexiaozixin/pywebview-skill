@@ -1,5 +1,4 @@
-***
-
+---
 name: pywebview
 description: >
   pywebview 是一个轻量的 Python 库，它嵌入原生 WebView 组件，在 Windows（WinForms/EdgeChromium/WinUI3）、macOS（Cocoa/WebKit）、Linux（GTK/Qt）和 Android（Kivy/buildozer 打包、android.webkit.WebView）上的桌面窗口中呈现 HTML/CSS/JavaScript UI。提供无需 HTTP 的双向 JavaScript↔Python 通信、用于本地资源的内置 Bottle HTTP 服务器，以及可从 Python 操作 DOM 的 API。窗口管理（大小、位置、全屏、无边框、多窗口）、原生菜单、文件/确认对话框，以及对 PyInstaller、Nuitka、py2app 等打包工具友好的设计，简化了分发工作。pywebview 适合用于原型开发或发布具有 Web UI 的跨平台桌面应用、封装现有 Web 应用，或构建需要 Python 后端与浏览器前端紧密集成的工具，同时保持生成的可执行文件体积较小。

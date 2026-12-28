@@ -8,7 +8,7 @@ pywebview 桌面 WebView 应用的工程参考技能：把上游源码与真实�
 gh skill install kuailexiaozixin/pywebview-skill
 ```
 
-技能内容位于 [`skills/pywebview/`](skills/pywebview/)，入口是其 [`SKILL.md`](skills/pywebview/SKILL.md) 与 [`README.md`](skills/pywebview/README.md)。
+技能内容位于 [`skills/pywebview/`](skills/pywebview/)，入口是其 [`SKILL.md`](skills/pywebview/SKILL.md)。
 
 ## 首次使用必做：补全上游快照
 
@@ -28,7 +28,7 @@ python sync_upstream.py --check     # 只读：报告各来源是否有新提交
 
 安装完成后，Agent 从 [`SKILL.md`](skills/pywebview/SKILL.md) 进入，按问题类型查对应资源：
 
-- **[`SKILL.md`](skills/pywebview/SKILL.md)** — 唯一入口：上游同步机制、速查表（现象 → 阶段 → 文档）、阶段×文档×判据总索引，以及从需求到可分发的工作流 SOP。
+- **[`SKILL.md`](skills/pywebview/SKILL.md)** — 唯一入口：上游同步机制、速查表（现象 → 阶段 → 文档）、阶段 × 文档 × 判据总索引，以及从需求到可分发的工作流 SOP。
 - **[`源码解读/`](skills/pywebview/源码解读/README.md)** — 上游 `pywebview/webview/` 源码解读（模块地图与行为路由、平台后端与原生能力接入、不变式与诊断表、数据流与跨语言桥接、测试套件断言）。
 - **[`官方案例解读/`](skills/pywebview/官方案例解读/README.md)** — 官方 `examples/` 最小示例按功能专题分 8 篇解读（桥接与求值、窗口生命周期、窗口几何与视觉控制、内容与 DOM、原生系统与交互能力、进程内 CDP 调用、打包与冻结、服务与完整项目）。
 - **[`开源社区案例/开源社区案例解读/`](skills/pywebview/开源社区案例/开源社区案例解读/README.md)** — 社区真实项目（StellarHub、KLinePlayground 等）按功能主题组织的机制级深度解读；其中手工策展的 PPX 随仓库分发，其余来源由同步机制补全。
@@ -36,4 +36,4 @@ python sync_upstream.py --check     # 只读：报告各来源是否有新提交
 
 ## 许可
 
-本技能自研的编排与解读内容（三个解读目录、`SKILL.md`、`README.md`、同步脚本）为 **MIT**，见 [`LICENSE`](LICENSE)。同步到用户本地的上游快照保留各自许可证：pywebview 为 BSD-3-Clause，各社区案例与 Microsoft / Chromium 官方文档按其各自原许可，不在本仓库重新授权。
+本技能自研的编排与解读内容（三个解读目录、`SKILL.md`、同步脚本）为 **MIT**，见 [`LICENSE`](LICENSE)。同步到用户本地的上游快照保留各自许可证：pywebview 为 BSD-3-Clause，各社区案例与 Microsoft / Chromium 官方文档按其各自原许可，不在本仓库重新授权。
