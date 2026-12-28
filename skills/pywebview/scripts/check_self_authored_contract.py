@@ -28,7 +28,6 @@ SELF_AUTHORED = [
     "SKILL.md",
     "manifest.json",
     "SYNCLOG.md",
-    "references/00-official-docs-map.md",
     "references/01-window-and-lifecycle.md",
     "references/02-js-python-bridge.md",
     "references/03-dom-and-styling.md",

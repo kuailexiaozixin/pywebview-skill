@@ -2,7 +2,7 @@
 
 > 本文研读 WebView2 的**原生浏览器扩展**能力（`CoreWebView2Profile` 的扩展管理 API + 环境开关 `AreBrowserExtensionsEnabled`），聚焦官方文档 [Browser extensions 节](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/overview-features-apis.md) 只列 API 清单、不讲**调用链、默认值、启用时机、与 pywebview 的关系**的空白。
 > **一手证据来源**：① 随 pywebview 分发的 `Microsoft.Web.WebView2.Core.dll`（本机版本 1.0.4370.26），用 pythonnet 反射读取 CLR 元数据——这是 API 的真实签名与默认值，比网页可靠；② 本地 WebView2 官方文档快照的 `overview-features-apis.md` 与 6 篇 release-notes（扩展能力的引入与修复演进）。
-> **与官方分工**：API 的权威参数说明与线上链接见 [官方文档 Browser extensions 节](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/overview-features-apis.md) 与 [00 官方文档导航](00-official-docs-map.md)；本文不抄其清单，只记源码级研读结论与官方未覆盖的落地判断。
+> **与官方分工**：API 的权威参数说明与线上链接见 [官方文档 Browser extensions 节](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/overview-features-apis.md)（SKILL.md 工作流阶段 11 亦引用该节）；本文不抄其清单，只记源码级研读结论与官方未覆盖的落地判断。
 
 ## 一、能力定位：这是什么、与 pywebview 的关系
 
@@ -147,7 +147,7 @@ o.are_browser_extensions_enabled = True    # o.AreBrowserExtensionsEnabled 仍 F
 
 ## 七、官方与源码依据索引
 
-- API 清单与线上链接：[WebView2 官方文档 Browser extensions 节](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/overview-features-apis.md)（Browser extensions 小节）；[00 官方文档导航](00-official-docs-map.md)
+- API 清单与线上链接：[WebView2 官方文档 Browser extensions 节](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/overview-features-apis.md)（Browser extensions 小节）；各官方文档在工作流中的定位见 SKILL.md
 - 演进：本地 `release-notes/sdk/1-0-1988-prerelease.md`、`1-0-2194-prerelease.md`、`1-0-2526-prerelease.md`、`release-notes/runtime/134.md`、`135.md`
 - 签名与默认值：`pywebview/webview/lib/Microsoft.Web.WebView2.Core.dll`（版本 1.0.4370.26），CLR 反射读取
 - pywebview 环境创建两条路径：`pywebview/webview/platforms/edgechromium.py` 的 `WinFormsEdgeChrome.__init__`（CreationProperties，无 options）、`pywebview/webview/platforms/winui3.py` 的 `create_with_options_async` 调用处（有 options 接入点）；pythonnet 属性写法陷阱见 §五实测
