@@ -162,7 +162,7 @@
 ### 局限与批判 · react-boilerplate
 
 - `usePythonApi` 未处理 `pywebviewready`，若在桥注入前调用会抛错——生产项目应比照 `usePythonState` 加上就绪判断。
-- `webview.SAVE_DIALOG` 是旧别名；上游 6.x 推荐 `webview.FileDialog.SAVE`（见 [原生系统与交互能力](../../官方案例解读/05-原生系统与交互能力.md) 的签名订正）。
+- `webview.SAVE_DIALOG` 是旧别名；上游 6.x 推荐 `webview.FileDialog.SAVE`（见 [原生对话框与数据](../../官方案例解读/05-原生对话框与数据.md) 的签名订正）。
 - 仅演示 state 单向推送（Python→JS），没有演示 js_api 返回值回填（JS→Python 结果）——完整双向模式见 WatermarkRemover-AI。
 - `get_entrypoint` 只覆盖 py2app/Mac 布局，PyInstaller 的 `sys._MEIPASS` 布局需自行扩展（对照 KLinePlayground 的 `get_resource_path`）。
 - **双 spec 都是「跨平台模板、实际 Windows-only」**：[`build-linux.spec`](../pywebview-react-boilerplate/build-linux.spec) 里 `hiddenimports=['clr']`（pythonnet 的 Windows CLR 运行时模块，应用代码从不 `import clr`）且 `pathex=['.\\dist']`、`added_files` 用 `'.\\gui'` Windows 反斜杠——是从 Windows 模板复制而未清理的 Linux 模板，直接照搬会在 Linux 构建失败；属跨平台 spec 的真实陷阱，复刻时须按目标平台重写 `hiddenimports` 与路径分隔符。
@@ -181,13 +181,13 @@
 - 窗口复用用 `webview.windows` 全局列表做"按类型查找"，但列表里没有窗口类型标签，实际是靠 url/标题匹配——窗口多时易脆弱。
 - **标准/便携双 spec 的实质差异**：[`AutoRewarder.spec`](../AutoRewarder/AutoRewarder.spec)（onedir）`EXE(exclude_binaries=True)`+`COLLECT`，额外 `copy_metadata('gdown')`+`copy_metadata('nlpaug')` 保留包元数据；[`AutoRewarder_Portable.spec`](../AutoRewarder/AutoRewarder_Portable.spec)（onefile）`EXE` 内联 `a.binaries`/`a.datas`、无 `COLLECT`、`runtime_tmpdir=None`、只 `collect_data_files('nlpaug')`。两者共用按平台补 `pystray._win32`/`PySide6`/`gi` 的 `hidden_imports`，且都以 `a.datas = [...]` 后置列表推导剔除 `assets/screenshots` 防占位截图进包——「一 spec 一交付形态、差异只在 EXE 参数」比硬编码 `if portable` 更干净。
 - **线程模型是「多锁 + 后台 daemon」而非 Sender 式队列**：`src/api.py` 用 `_run_lock`（运行互斥）、`_balance_lock`（余额刷新互斥，`acquire(blocking=False)` 失败即跳过）、`_stop_event` 三个原语，后台任务全部 `threading.Thread(daemon=True)`（`load_driver_in_background`、`run_update_check`、余额后台刷新等）。与 StellarHub `JsSender` 的有序求值队列是两种取舍——前者靠锁保证不并发执行，后者靠队列保证有序投递，按「并发任务多不多」选。
-- 托盘依赖 pystray + Pillow（额外依赖），对"零依赖托盘"有需求的场景可参考 [原生系统与交互能力](../../官方案例解读/05-原生系统与交互能力.md) 的 `Shell_NotifyIconW` 路径。
+- 托盘依赖 pystray + Pillow（额外依赖），对"零依赖托盘"有需求的场景可参考 [系统外壳与未封装能力](../../官方案例解读/10-系统外壳与未封装能力.md) 的 `Shell_NotifyIconW` 路径。
 
 ### 局限与批判 · StellarHub
 
 - **平台强绑定**：Win32/DWM/CoreWebView2 逃逸只在 edgechromium + Windows 成立，跨平台需整段条件隔离——它不是通用模板，是 Windows 专项参考。
 - **复杂度极高**：354 个 Python 文件（其中 168 个非测试、186 个测试）加 42 个前端 JS、多层抽象，小项目照搬会过度工程化。应按需摘取（如只取 jssender.py）。
-- **pystray 依赖**：托盘用 pystray（第三方），与 [原生系统与交互能力](../../官方案例解读/05-原生系统与交互能力.md) 的零依赖 ctypes 路径是两种取舍。
+- **pystray 依赖**：托盘用 pystray（第三方），与 [系统外壳与未封装能力](../../官方案例解读/10-系统外壳与未封装能力.md) 的零依赖 ctypes 路径是两种取舍。
 - **窗口标题作 IPC**：handoff 用标题编码状态，依赖标题不被截断/改写，属"技巧性方案"，跨平台/多显示器场景需谨慎。
 
 ### 局限与批判 · KLinePlayground

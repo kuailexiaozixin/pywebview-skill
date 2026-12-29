@@ -35,29 +35,32 @@
 
 `wait_for()`（[util.py:109-115](../../pywebview/tests/util.py)）——**DOM 事件回调异步执行**，轮询 `condition()` 直到 true，每次 0.1s，最大 2s。注释说明「DOM event handlers fire asynchronously over the JS bridge」，即事件回调在 JS 侧先发出，再回到 Python 线程。
 
-## 3. 属性字典（41-181）
+## 3. 属性字典（attributes_test，161-206）
 
-`element_test` 锁定 `AttributeError`/`KeyError` 正确抛出：
+`attributes_test` 锁定属性字典的增删改与 dict 协议：
 
 ```python
-child1.text = 'WOW'
-assert child1.text == 'WOW'
-child1.tabindex = 10
-assert child1.tabindex == 10
+assert dict(child1.attributes) == {'class': 'test', 'id': 'child1', 'data-id': 'blz', 'tabindex': '3'}
+assert set(child1.attributes.keys()) == {'class', 'id', 'data-id', 'tabindex'}
+assert set(child1.attributes.items()) == {('class', 'test'), ('id', 'child1'), ('data-id', 'blz'), ('tabindex', '3')}
+assert child1.attributes.get('class2') is None
+assert child1.attributes['class2'] is None          # 缺失键读为 None，不抛 KeyError
+
 del child1.attributes['class']
-assert dict(child1.attributes) == {...}
+child1.attributes['data-test'] = 'test2'
+assert 'data-test' in child1.attributes
 child1.attributes.update({'data-test': None, 'data-new': 'new'})
-assert 'data-test' not in child1.attributes
+assert 'data-test' not in child1.attributes          # 值为 None 即删键
+assert child1.attributes['data-new'] == 'new'
+child1.attributes = {'data-test': 'test3'}           # 整体替换
 child1.attributes.clear()
-assert child1.attributes.copy() == {}
-assert window.dom.get_element('#child1') is None   # 元素被删除后 id 也清空
-assert child1.text == 'DUDE'                      # 文本保留！
+assert dict(child1.attributes) == {}
 ```
 
 **核心观察**：
-- `set` 赋值后 `dict(attributes)` 必须等价于原始属性字典——`attributes` 是普通 dict，不是 Proxy。
-- `update({key: None})` 删除键后 `in dict` 检查仍能区分（`'data-test' not in attributes` vs `'data-test' in attributes`）。
-- `clear()` 后 `attributes.copy() == {}` 且元素自身 `is None`——元素被销毁但属性缓存清空。这是「内存释放」与「DOM 销毁」分离的设计。
+- `attributes` 是普通 dict（`dict(attributes)` 等价快照），不是 Proxy；
+- `update({key: None})` 与「值 None 即删键」语义；
+- 缺失键读为 `None` 而非抛 `KeyError`，`get('class2') is None` 与 `['class2'] is None` 双断言锁定。
 
 ## 4. 类列表（37-149）
 
@@ -78,18 +81,34 @@ assert len(child1.classes) == 0
 
 `list(children.classes)` 用 `list()` 而非 `.keys()` —— 类列表本身就是数组式迭代。`toggle` 取消当前值并替换整列表（不是单个元素 toggle），`remove(key)` 删除特定元素（不重置列表）。
 
-## 5. 属性字典语义（attributes_test，161-206）
+## 5. 属性字典语义（views_test 尾段，606-645）
+
+`views_test` 尾段锁定「`data-pywebview-id` 不可覆盖」与缓存语义：
 
 ```python
+node_id = child1._node_id
 child1.attributes['data-pywebview-id'] = 'other'
-assert child1.attributes['DATA-PYWEBVIEW-ID'] == 'other'   # 键大小写敏感
-assert 'data-pywebview-id' not in attributes            # 只存原始 key
-assert str(child1.attributes) == repr(child1.attributes)
+child1.attributes.update({'data-pywebview-id': 'other', 'data-ok': 'yes'})
+child1.attributes['DATA-PYWEBVIEW-ID'] = 'other'
+assert window.dom.get_element('#child1')._node_id == node_id  # 覆盖无效
+assert child1.text == 'DUDE'
+
+attributes = child1.attributes.copy()
+assert attributes['data-ok'] == 'yes'
+assert 'data-pywebview-id' not in attributes     # 只存原始 key
+assert str(child1.attributes) == repr(child1.attributes) == str(attributes)
+assert child1.attributes.pop('data-ok') == 'yes'
+assert child1.attributes.get('missing', 'default') == 'default'
+
+child1.attributes.clear()
+assert child1.attributes.copy() == {}
+assert window.dom.get_element('#child1') is None   # id 也被清掉
+assert child1.text == 'DUDE'
 ```
 
-- 属性名大小写敏感（`data-pywebview-id` vs `DATA-PYWEBVIEW-ID`）；
-- `attributes` 保存的是**原始 key/value 对**（`copy()` 深拷贝），而非 Proxy；
-- `str(attributes) == repr(attributes)` 确认它是普通 dict 而非自定义序列化对象。
+- pywebview 靠 `data-pywebview-id` 标识元素，用户对其改写/大小写变体**不生效**（`get_element` 仍返回同一 `_node_id`）；
+- `attributes` 缓存只保留**原始 key**（'data-pywebview-id' 不出现在 copy 里），但 `pop`/`get` fallback 正常；
+- `clear()` 后元素 id 一并清空（`get_element('#child1') is None`），但 `child1.text` 仍读出 'DUDE'——Python 侧对象存活，DOM 侧已无该元素。
 
 ## 6. 样式控制（207-225）
 
@@ -199,19 +218,30 @@ button.events.click += DOMEventHandler(counter('button'), stop_propagation=True)
 - `prevent_default=True` 阻止默认行为（如 checkbox 默认选中）；
 - `stop_propagation=True` 阻止 bubbling 到父节点（线索 585-586）。
 
-## 12. 元素移除与属性清空（556-644）
+## 12. 元素移除（removed_element_test，547-565）
 
 ```python
-child1.remove()              # 元素 + 父级关联清空
-assert child1.text is None   # 元素被销毁但属性缓存清空
-child1.attributes.clear()
-assert child1.attributes.copy() == {}
-assert window.dom.get_element('#child1') is None
-assert child1.text == 'DUDE'   # 文本保留！
+button = window.dom.get_element('#button')
+button.events.click += lambda e: None
+assert window.evaluate_js('Object.keys(pywebview._eventHandlers).length') == 1
+
+button.remove()
+assert window.dom.get_element('#button') is None
+assert window.evaluate_js('Object.keys(pywebview._eventHandlers).length') == 0  # 事件 handler 同步注销
+
+# accessing a removed element warns and returns None instead of raising
+assert button.text is None
+assert button.parent is None
+
+# same for an element removed outside of the Python API
+child1 = window.dom.get_element('#child1')
+window.evaluate_js('document.getElementById("child1").remove()')
+assert child1.text is None
 ```
 
-- `remove()` 清空元素、其父级关联、**同时清空属性缓存**（`attributes.clear()`）；
-- 元素销毁后 `id` 仍存在（`child1.id == 'child1'`）——**元素 id 不随销毁消失**，属性缓存才清空。这是「内存释放 ≠ DOM 销毁」的精细设计。
+- `remove()` 后：`get_element` 查不到该元素、JS 侧 `_eventHandlers` 同步注销；
+- 访问已删元素不抛异常，而是告警并返回 `None`（`text`/`parent` 均为 `None`）；
+- 该行为对「Python API 外部删除」（`evaluate_js` 直接调 `remove()`）同样成立——Python 侧对象感知不到 DOM 侧已删，读取即得 `None`。
 
 ## 13. 窗口/设备信息
 
