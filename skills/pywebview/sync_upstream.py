@@ -9,7 +9,9 @@
 机制（两条通道，按 source 是否带 subpath 分流）:
   A. 常规源（无 subpath，现有 8 路）：
      1. git ls-remote 查询 ref 最新 commit，无变化则跳过
-     2. 下载 codeload tarball → 解包到 stage → 按 exclude 剔除 → 校验 → 原子替换 local_dir
+     2. 下载 codeload tarball → 解包到 stage → 按 exclude 剔除
+        → 带 scope 的社区案例再按「pywebview 相关代码」白名单裁剪（apply_scope）
+        → 校验 → 原子替换 local_dir
   B. monorepo 子树源（带 subpath，如 median-browser）：三段式，不整包下载
      1. 识别：git/trees API 只取子树清单 + blob SHA/size（纯元数据、零文件内容）
      2. 裁剪：内存按 exclude 白名单算保留集、先打印裁剪量（不联网、不写盘）
@@ -23,7 +25,10 @@
 约束:
   - 本脚本只写 local_dir、manifest.json、SYNCLOG.md，绝不触碰 SKILL.md / 开源社区案例解读/ / 官方案例解读/ / 源码解读/ 等自研文件。
   - exclude 在同步前执行，确保落盘产物已剔除无用文件。
-  - 不影响 pywebview 运行功能代码（webview/*.py、webview/js/*、webview/lib/*、interop/android/ 等）绝不出现在 exclude 中。
+  - 社区案例带 scope（manifest.scope.<id>）时只保留 pywebview 相关代码：
+    文本源码内容命中 SCOPE_CONTENT_RE，或路径命中 scope.keep / scope.keep_globs，
+    其余（媒体/模型/预编译产物/无关文档/前端构建物）不拉取。
+  - 不影响 pywebview 运行功能代码（webview/*.py、webview/js/*、webview/lib/*、interop/android/ 等）绝不出现在 exclude 或 scope 中。
   - token 从进程环境或 Windows 用户级环境变量后备读取，不落盘、不打印、不覆盖已有、不硬编码路径。
 """
 from __future__ import annotations
@@ -619,6 +624,73 @@ def apply_exclude(stage: Path, patterns: dict) -> tuple[int, int]:
     return removed, freed
 
 
+# ── 社区案例 scope：仅保留 pywebview 相关代码 ────────────────────────────────
+# apply_exclude 是「黑名单」（整仓拉取后删垃圾），scope 是「白名单」（只留相关代码）。
+# 判据两条，命中任一即保留：
+#   1) 内容：文本源码（SCOPE_TEXT_EXTS）且内容命中 SCOPE_CONTENT_RE（pywebview 集成特征）
+#   2) 路径：精确命中 scope.keep，或 fnmatch 命中 scope.keep_globs（研究文档引用的文件/目录）
+# 其余一律删除：图片/视频/模型/exe/dll/无关文档/前端构建产物等不落盘。
+SCOPE_TEXT_EXTS = frozenset({
+    ".py", ".js", ".jsx", ".ts", ".tsx", ".html", ".css", ".json", ".toml",
+    ".txt", ".spec", ".iss", ".bat", ".ps1", ".sh", ".yml", ".yaml", ".c",
+    ".h", ".cs", ".swift", ".cfg", ".ini", ".gradle", ".xml", ".md", ".in",
+    ".rs", ".java", ".kt",
+})
+SCOPE_CONTENT_RE = re.compile(
+    rb"webview|pywebview|js_api|create_window|evaluate_js|js_bridge"
+    rb"|window\.pywebview|chrome\.webview",
+    re.IGNORECASE,
+)
+SCOPE_MAX_SCAN_BYTES = 2 * 1024 * 1024  # 超过 2MB 的文本文件不参与内容匹配
+
+
+def _prune_empty_dirs(stage: Path) -> None:
+    """自底向上删除空目录（scope 裁剪后残留）。"""
+    for d in sorted((p for p in stage.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+        try:
+            if not any(d.iterdir()):
+                d.rmdir()
+        except OSError:
+            pass
+
+
+def apply_scope(stage: Path, scope: dict) -> tuple[int, int]:
+    """按「pywebview 相关代码」白名单裁剪 stage。返回 (删除文件数, 释放字节数)。
+
+    scope: {"keep": [精确相对路径...], "keep_globs": ["fnmatch 模式"...]}
+    文本内容判据见 SCOPE_CONTENT_RE；二进制/媒体/超限文件不参与内容匹配。
+    """
+    if not scope:
+        return 0, 0
+    keep_exact = {p.replace("\\", "/") for p in scope.get("keep", [])}
+    keep_globs = list(scope.get("keep_globs", []))
+
+    removed = 0
+    freed = 0
+    for p in sorted(stage.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(stage).as_posix()
+        if rel in keep_exact or any(fnmatch.fnmatch(rel, g) for g in keep_globs):
+            continue
+        ext = p.suffix.lower()
+        if ext in SCOPE_TEXT_EXTS:
+            try:
+                size = p.stat().st_size
+                if size <= SCOPE_MAX_SCAN_BYTES and SCOPE_CONTENT_RE.search(p.read_bytes()):
+                    continue
+            except OSError:
+                pass
+        try:
+            freed += p.stat().st_size
+            p.unlink()
+            removed += 1
+        except OSError:
+            print(f"    [跳过] 无权限: {rel}")
+    _prune_empty_dirs(stage)
+    return removed, freed
+
+
 def _snapshot_fingerprint(stage: Path, exclude_globs: tuple[str, ...] = ()) -> str:
     """对 stage 下所有文件计算 SHA-256 指纹（文件名 + 全文件内容）。
 
@@ -801,6 +873,17 @@ def sync_one(src: dict, cfg: dict, *, force: bool = False, check_only: bool = Fa
         removed, freed = apply_exclude(stage, exclude_cfg)
         if removed:
             print(f"  [{src['id']}] 剔除 {removed} 项 ({freed // 1024} KB)")
+
+    # 社区案例：再按 scope 白名单只留 pywebview 相关代码（不拉整个项目）
+    scope_cfg = cfg.get("scope", {}).get(src["id"], {})
+    if scope_cfg:
+        removed, freed = apply_scope(stage, scope_cfg)
+        left = sum(1 for p in stage.rglob("*") if p.is_file())
+        print(f"  [{src['id']}] scope 裁剪 {removed} 项 ({freed // 1024} KB)，保留 {left} 个 pywebview 相关文件")
+        if left == 0:
+            print(f"  [{src['id']}] scope 裁剪后为空，中止（防止空快照替换）")
+            shutil.rmtree(stage, ignore_errors=True)
+            return "failed"
 
     # 校验：功能代码完整性（webview 核心目录存在）
     if src["id"] == "pywebview-core":

@@ -1,5 +1,5 @@
 ﻿{
-  "_comment": "pywebview 技能上游锁定清单。pywebview/ 与 开源社区案例/ 下各登记子目录为上游快照（禁止手改），根目录 sync_upstream.py 依据本文件检测并整体替换；exclude 列表在同步替换前剔除无用文件，不影响 pywebview 运行功能代码。SKILL.md / README.md / SYNCLOG.md / 根目录三份同步机制脚本为自研编排文件，绝不随上游替换。例外：开源社区案例/PPX/ 为手工策展摘录（上游 pangao1990/PPX 内嵌恶意 dropper，仅取干净 ppx_py 框架包），不在此清单登记、不随 sync_upstream.py 同步。",
+  "_comment": "pywebview 技能上游锁定清单。pywebview/ 与 开源社区案例/ 下各登记子目录为上游快照（禁止手改），根目录 sync_upstream.py 依据本文件检测并整体替换；exclude 列表在同步替换前剔除无用文件；社区案例另设 scope 白名单，同步时只提取 pywebview 相关代码、不拉整个项目；均不影响 pywebview 运行功能代码。SKILL.md / README.md / SYNCLOG.md / 根目录三份同步机制脚本为自研编排文件，绝不随上游替换。例外：开源社区案例/PPX/ 为手工策展摘录（上游 pangao1990/PPX 内嵌恶意 dropper，仅取干净 ppx_py 框架包），不在此清单登记、不随 sync_upstream.py 同步。",
   "exclude": {
     "pywebview-core": {
       "mandatory": [
@@ -50,7 +50,7 @@
         "LICENSE",
         "PRIVACY.md"
       ],
-      "_note": "应用可运行完整；测试保留（学习价值）；剔除 VCS/CI/缓存/治理文件"
+      "_note": "应用可运行完整；测试保留（学习价值）；剔除 VCS/CI/缓存/治理文件；再经 scope 白名单只保留 pywebview 相关代码，不拉整个项目"
     },
     "watermark-remover-ai": {
       "mandatory": [
@@ -68,7 +68,7 @@
         "assets/clip-after.mp4",
         "assets/screenshot-preview.png"
       ],
-      "_note": "应用可运行完整；测试保留；剔除 VCS/CI/缓存/治理文件/README 演示视频（8.8MB）"
+      "_note": "应用可运行完整；测试保留；剔除 VCS/CI/缓存/治理文件/README 演示视频（8.8MB）；再经 scope 白名单只保留 pywebview 相关代码，不拉整个项目"
     },
     "autorewarder": {
       "mandatory": [
@@ -83,7 +83,7 @@
       "media": [
         "assets/screenshots/"
       ],
-      "_note": "应用可运行完整；测试保留；剔除 VCS/CI/缓存/治理文件/README 营销截图（74MB）"
+      "_note": "应用可运行完整；测试保留；剔除 VCS/CI/缓存/治理文件/README 营销截图（74MB）；再经 scope 白名单只保留 pywebview 相关代码，不拉整个项目"
     },
     "KLinePlayground": {
       "mandatory": [
@@ -98,7 +98,7 @@
         "9fcb0d95ea984f63f1f6ffa5ff7cfe66.jpg",
         "d0b245270a2116567dfd0a8d3fa0d633.jpg"
       ],
-      "_note": "保留 installer_source/（WebView2 运行时安装器 + setup.py 分发链，本示例核心价值）、backend/、webview_app/、frontend/、各 .spec；剔除 IDE 缓存与散落截图"
+      "_note": "保留 installer_source/（WebView2 运行时安装器 + setup.py 分发链，本示例核心价值）、backend/、webview_app/、frontend/、各 .spec；剔除 IDE 缓存与散落截图；再经 scope 白名单只保留 pywebview 相关代码，不拉整个项目"
     },
     "littodoo": {
       "mandatory": [
@@ -113,7 +113,7 @@
         "assets/screenshot-list.png",
         "assets/screenshot-map.png"
       ],
-      "_note": "双平台：mac/ 为原生 Swift，windows/ 为 pywebview 分支（含 C# 原生 helper WindowsNative.dll 支撑 pin/drag）；剔除预构建 exe 与 README 截图，保留完整源码与打包脚本"
+      "_note": "双平台：mac/ 为原生 Swift，windows/ 为 pywebview 分支（含 C# 原生 helper WindowsNative.dll 支撑 pin/drag）；剔除预构建 exe 与 README 截图，保留完整源码与打包脚本；再经 scope 白名单只保留 pywebview 相关代码，不拉整个项目"
     },
     "pywebview-mcp": {
       "mandatory": [
@@ -121,7 +121,7 @@
         ".gitignore",
         "uv.lock"
       ],
-      "_note": "Playwright 式 MCP 服务器（驱动/截图运行中窗口的外部验证工具，非 pywebview 使用示例）：保留 launch/CDP/桥 三件套 + tests + 自带 skills/ 文档 + examples/；剔除 VCS 与生成 lockfile"
+      "_note": "Playwright 式 MCP 服务器（驱动/截图运行中窗口的外部验证工具，非 pywebview 使用示例）：保留 launch/CDP/桥 三件套 + tests + 自带 skills/ 文档 + examples/；剔除 VCS 与生成 lockfile；再经 scope 白名单只保留 pywebview 相关代码，不拉整个项目"
     },
     "webview2-docs": {
       "media": [
@@ -156,7 +156,7 @@
       "ref": "master",
       "pinned_sha": "355d5598ab18ad462e003c63379ed16fb25955e9",
       "last_synced": "2026-11-26",
-      "snapshot_sha256": "f46c72c88a550c95543cc6967b0e216c9181ca4c3c1f718874e068b85d2c3a91"
+      "snapshot_sha256": "664854ad121511cfdfebf1781da7ad24bd872cbd92d168ec372ee667e82a4938"
     },
     {
       "id": "stellarhub",
@@ -165,7 +165,7 @@
       "ref": "main",
       "pinned_sha": "539ff2ef459cadaf3c93a789109c86ac3d5e7d69",
       "last_synced": "2026-12-20",
-      "snapshot_sha256": "4a9afa817b153db11c433bf751b8651e9c0e97cb0c45d2d99c2f9a52eaa1f059"
+      "snapshot_sha256": "f2365a8e8024059747305cbc8e46a8e3d72ed3ccb04978c50af3450735692b2f"
     },
     {
       "id": "watermark-remover-ai",
@@ -174,7 +174,7 @@
       "ref": "main",
       "pinned_sha": "127108a5bff1b880ad34ba26ac8b60710b69bb3b",
       "last_synced": "2026-11-26",
-      "snapshot_sha256": "02843c4db87e75914b4ff5c013fb762534b5cdfe30fce3d1da6bce174f53f661"
+      "snapshot_sha256": "ce85f75e2cfb048f0e9e612c4026b8224a1b5f8952765c7eaae8ec85c43f8257"
     },
     {
       "id": "autorewarder",
@@ -183,7 +183,7 @@
       "ref": "main",
       "pinned_sha": "e2bd993ecd1400895afac9d3cddd2b18164ad1e4",
       "last_synced": "2026-12-26",
-      "snapshot_sha256": "bca87cf30a045558fb36b33832bfdd0a190faeb4d94922301434cf327aa7bb2e"
+      "snapshot_sha256": "b60941d529312f046afe4afcd69d72a7f253ac31bb9df8d9acf72b91a1a5f828"
     },
     {
       "id": "KLinePlayground",
@@ -192,7 +192,7 @@
       "ref": "master",
       "pinned_sha": "6b2166d4be2033025b7f50fa18d4eda8603e16ec",
       "last_synced": "2026-11-26",
-      "snapshot_sha256": "0c572c095a22ee3366a237ed0336255205e7ca3c6899dfae00c3028f4fc116bc"
+      "snapshot_sha256": "cb326bc2769a70f589cf3f44986582e30afb36e9fedd81097bc7cfcb115c7a50"
     },
     {
       "id": "littodoo",
@@ -201,7 +201,7 @@
       "ref": "main",
       "pinned_sha": "bcd646a93a7ab496321379793caf45eac7449f2d",
       "last_synced": "2026-11-26",
-      "snapshot_sha256": "c8aa8c86ff3df4ffa02ab2410b46cb69d148376a9afd8fc45b882fd00a326572"
+      "snapshot_sha256": "6c092f9663a0d47c15e02020b0da11cdbbb5585949a84e6b78bb01f0986cf6a9"
     },
     {
       "id": "pywebview-mcp",
@@ -234,5 +234,76 @@
       "snapshot_sha256": "52d7dbadbfc404fad748d4ce866a0d341b6689af4b5c4277740fed8a386a5c66",
       "_note": "Chromium 官方 Android WebView 一手文档。pywebview 的 Android 后端直接封装 android.webkit.WebView（addJavascriptInterface / WebViewClient / CookieManager），此源是查 Java Bridge、线程模型、CORS 与文件访问、Cookie、Web 平台兼容性等原生机制的权威依据。三段式同步，剔除图片与仓库元数据。"
     }
-  ]
+  ],
+  "scope": {
+    "_note": "社区案例 scope 白名单（apply_scope）：仅保留 pywebview 相关代码——文本源码内容命中 SCOPE_CONTENT_RE，或路径命中 keep / keep_globs；其余（图片/视频/模型/exe/dll/无关文档/前端构建产物）不拉取。keep 用于保留解读文档引用但本身不含 pywebview 字样的文件。仅 tarball 通道生效（社区案例均走该通道）。",
+    "pywebview-react-boilerplate": {
+      "keep": [
+        "vite.config.js"
+      ]
+    },
+    "stellarhub": {
+      "keep": [
+        "run.py",
+        "designs/index.html",
+        "stellarhub/__init__.py",
+        "stellarhub/chrome.py",
+        "stellarhub/instance.py",
+        "stellarhub/paths.py",
+        "stellarhub/settings.py",
+        "stellarhub/tray.py",
+        "stellarhub/engine/__init__.py",
+        "stellarhub/engine/system.py",
+        "stellarhub/ui/js/window.js"
+      ],
+      "keep_globs": [
+        "stellarhub/platform/*",
+        "stellarhub/engine/removal/*"
+      ]
+    },
+    "watermark-remover-ai": {
+      "keep": [
+        "desktop_models.py",
+        "desktop_runtime.py",
+        "remwm.py",
+        "lama_inpaint/__init__.py",
+        "lama_inpaint/__main__.py",
+        "lama_inpaint/runtime.py",
+        "pyproject.toml"
+      ]
+    },
+    "autorewarder": {
+      "keep": [
+        "AutoRewarder.spec",
+        "AutoRewarder_Portable.spec",
+        "src/config.py",
+        "src/accounts/settings.py"
+      ],
+      "keep_globs": [
+        "src/__init__.py",
+        "src/*/__init__.py"
+      ]
+    },
+    "KLinePlayground": {
+      "keep": [
+        "backend/app_enhanced.py",
+        "installer_source/setup.py",
+        "installer_source/Installer.spec"
+      ]
+    },
+    "littodoo": {
+      "keep": [
+        "scripts/package-windows.py",
+        "windows/windows.css",
+        "windows/windows_integration.py",
+        "windows/windows-source/Launcher.cs"
+      ]
+    },
+    "pywebview-mcp": {
+      "keep": [
+        "pywebview_mcp/__init__.py",
+        "pywebview_mcp/cdp.py"
+      ]
+    }
+  }
 }

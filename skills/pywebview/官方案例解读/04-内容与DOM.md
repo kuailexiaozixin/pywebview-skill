@@ -78,7 +78,7 @@ webview.start(gui="edgechromium")
 - **不要用 `*`**：`--remote-allow-origins=*` 会放行任意本机页面的 WebSocket 接管，等于把窗口的调试面暴露给所有本地网页。
 - **同一端口只写一处**：若环境变量和 `REMOTE_DEBUGGING_PORT` 同时写端口，合并顺序随版本而定；更稳妥的是让 `REMOTE_DEBUGGING_PORT` 只负责端口，环境变量只补 `--remote-allow-origins`；若完全由环境变量指定全部参数，就不再设置 `REMOTE_DEBUGGING_PORT`。
 - **环境变量必须早于控件创建**：`webview.start()` 前写入即可，打包后在进程内同样设置，不要求用户预配系统环境变量；但宿主若以管理员权限运行，WebView2 会忽略 `WEBVIEW2_*` 环境变量（见 [WebView2 安全文档](../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/security.md)），因此壳不应提权运行。
-- **沙箱只做条件安全降级**：已知 WebView2 Runtime 159.x 的沙箱会阻断渲染进程（白屏、页面级 CDP 求值全超时），仅在读取运行时主版本确认命中受影响版本时追加 `--no-sandbox`，并保留显式环境变量覆写开关；`no-sandbox` 在官方文档中明确只建议测试使用，禁止默认或无条件注入。诊断与逐条修正见 [不变式与诊断表](../源码解读/03-不变式与诊断表.md)。
+- **沙箱只做条件安全降级**：已知 WebView2 Runtime 159.x 的沙箱会阻断渲染进程（白屏、页面级 CDP 求值全超时），仅在读取运行时主版本确认命中受影响版本时追加 `--no-sandbox`，并保留显式环境变量覆写开关；`--no-sandbox` 在 WebView2 官方文档中明确只建议测试使用，禁止默认或无条件注入。诊断与逐条修正见 [不变式与诊断表](../源码解读/02-不变式与诊断表.md)。
 - **CDP 收敛不替代业务鉴权**：`--remote-allow-origins` 只限制谁能连 CDP；页面调 js_api 的 `webview.token` 校验、业务侧 URL host 白名单仍须单独做（见 [桥接与求值](01-桥接与求值.md) 与 [SKILL.md](../SKILL.md) 阶段 7）。
 
 外链交给系统浏览器的底层实现是标准库 `webbrowser.open()`（经 [`util.py`](../pywebview/webview/util.py) 的 `open_external_url` 封装，仅放行 http(s)/mailto）：Windows 后端在 `CoreWebView2.NewWindowRequested` 事件（[`edgechromium.py`](../pywebview/webview/platforms/edgechromium.py) 经 [`webview2core.py`](../pywebview/webview/platforms/webview2core.py) 的 `_handle_new_window_request`）、[`qt.py`](../pywebview/webview/platforms/qt.py) 在 `acceptNavigationRequest` 与 `createWindow`、[`cocoa.py`](../pywebview/webview/platforms/cocoa.py) 在 `decidePolicyForNavigation`（`LinkActivated`）、[`gtk.py`](../pywebview/webview/platforms/gtk.py) 在 `_blank` 跳转时调用它。应用也可主动用它打开帮助文档或官网，或作为原生窗口不可用时的备选入口。
