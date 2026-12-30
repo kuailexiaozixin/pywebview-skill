@@ -36,6 +36,7 @@ SELF_AUTHORED = [
     "开源社区案例/开源社区案例解读/",
     "官方案例解读/",
     "源码解读/",
+    "专题研究/",
     "sync_upstream.py",
     "track_upstream.py",
     "check_self_authored_contract.py",
@@ -53,6 +54,7 @@ UPSTREAM_ANCHORS = [
 MARKDOWN_ROOTS = [
     "SKILL.md",
     "源码解读",
+    "专题研究",
     "官方案例解读",
     "开源社区案例/开源社区案例解读",
 ]

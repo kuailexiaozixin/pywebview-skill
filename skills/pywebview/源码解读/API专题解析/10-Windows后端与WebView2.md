@@ -163,7 +163,7 @@ return args
 - [`edgechromium.py`](../../pywebview/webview/platforms/edgechromium.py) 的 `WinFormsEdgeChrome.__init__` 使用 `CoreWebView2CreationProperties()`，只设置可执行目录、用户数据目录、隐私模式与附加浏览器参数，**不构造 `CoreWebView2EnvironmentOptions`，没有扩展开关入口**。
 - [`winui3.py`](../../pywebview/webview/platforms/winui3.py) 构造 `env_options = CoreWebView2EnvironmentOptions()`（winui3.py:368），再传给 `CoreWebView2Environment.create_with_options_async`（winui3.py:383）——即在环境创建前打开扩展开关的位置。
 
-经 pythonnet 写 .NET 属性时须使用与程序集一致的 CamelCase 名称，如 `env_options.AreBrowserExtensionsEnabled = True` 或 `set_AreBrowserExtensionsEnabled(True)`；写成 snake_case 的 `are_browser_extensions_enabled` 只会落到 Python 侧属性，**不会修改 .NET 对象**，开关仍为默认值。
+经 pythonnet 写 .NET 属性时须使用与程序集一致的 CamelCase 名称，如 `env_options.AreBrowserExtensionsEnabled = True` 或 `set_AreBrowserExtensionsEnabled(True)`；写成 snake_case 的 `are_browser_extensions_enabled` 只会落到 Python 侧属性，**不会修改 .NET 对象**，开关仍为默认值。各条安装/加载/开发路线的实测约束、CRX3 解包与生命周期治理见 [浏览器扩展安装使用与开发](../../专题研究/02-浏览器扩展安装使用与开发.md)。
 
 ## 4. 关键依赖关系图（Windows）
 
