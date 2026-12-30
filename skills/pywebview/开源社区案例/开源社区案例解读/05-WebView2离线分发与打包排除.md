@@ -27,6 +27,6 @@
 
 `AutoRewarder` 用**双 spec** 覆盖标准与便携两种交付：`AutoRewarder.spec`（标准，onedir）`EXE(exclude_binaries=True)` + `COLLECT`；`AutoRewarder_Portable.spec`（便携，onefile）`EXE` 内联 `a.binaries`/`a.datas`、无 `COLLECT`、`runtime_tmpdir=None`。两者共用 `hidden_imports`（按平台补 `pystray._win32`/`PySide6`/`gi`）并都经 `a.datas = [...]` 后置列表推导剔除 `assets/screenshots`（避免把占位截图打进包）；标准版额外 `copy_metadata('gdown')`+`copy_metadata('nlpaug')` 保留包元数据，便携版只 `collect_data_files('nlpaug')`。
 
-`littodoo` 的 [`scripts/package-windows.py`](../littodoo/scripts/package-windows.py) 走**另一极端**：13 行脚本，不 PyInstaller、不出 exe，只把 `windows/` 与共享 `src/ui.html` 打进 `dist/Littodoo-Windows.zip` 供「带 Python 的机器跑源码」——是「便携源码分发」而非「冻结二进制分发」的模型，与上面两者对照即可看出三种交付重量级的取舍。
+`littodoo` 的 [`scripts/package-windows.py`](../littodoo/scripts/package-windows.py) 走**另一极端**：短脚本，不 PyInstaller、不出 exe，只把 `windows/` 与共享 `src/ui.html` 打进 `dist/Littodoo-Windows.zip` 供「带 Python 的机器跑源码」——是「便携源码分发」而非「冻结二进制分发」的模型，与上面两者对照即可看出三种交付重量级的取舍。
 
 `WatermarkRemover-AI` 的 [`scripts/check_desktop.py`](../WatermarkRemover-AI/scripts/check_desktop.py) 是发版前的**桌面自检**：在进程内拉起真实本地桌面页 + 资源 + 配置 + API 桥跑一遍（区别于 [`check_webview.py`](../WatermarkRemover-AI/scripts/check_webview.py) 的最小桥接探针），并把探针配置写进 `tempfile.TemporaryDirectory`（重定向 `remwmgui.CONFIG_FILE`），使看门狗超时终止探测时也不会把探针设置污染进用户真实配置；以 `threading` + finished 事件等待结果。它把「窗口真的渲染了吗、桥真的通了没」的验收前移到构建/发版门禁。

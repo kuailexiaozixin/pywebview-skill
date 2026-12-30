@@ -1,6 +1,8 @@
-# 开源社区案例解读 · PPX 框架化工程
+# 开源社区案例解读 · 10-PPX框架化工程.md
 
-> 把 pywebview 封装为应用框架的实践：单门桥接、原生能力封装、原子存储、自更新与工程配套，以及上游快照安全准入。
+> 以手工策展的 PPX 框架包为样本，按「准入与定位 → 窗口封装 → 持久化与自更新 → 工程配套与安全 → 符号地图与评价」的顺序，说明如何把 pywebview 应用抽象成可复用工程框架。
+
+## 准入与安全取证
 
 ### 安全说明：为何只摘录、不同步（本条最重要）
 
@@ -13,6 +15,12 @@
 - **仅**收录干净的 `ppx/packages/ppx-py/` 框架包（逐文件 grep 校验无 `daisoftwarelimited`/`openssl enc -d`/`disown`/`curl|sh` 等特征）；
 - **未**收录 `grab.sh` 和 `p/` 目录；
 - **不**在 [`manifest.json`](../../manifest.json) 登记为可 sync 快照——上游不可信，自动重拉会把恶意内容拉回。 日后若需引用上游，务必先做同样的隔离与校验（白名单路径 + 沙箱 + SHA 钉死 + 解码审查），当前不实施。
+
+## 框架定位与窗口生命周期封装
+
+### 它是什么 / 解决什么问题 · PPX
+
+PPX 用 Python + pywebview + PyInstaller + Web 前端，**一键生成 macOS/Windows/Linux 客户端**——开发者写 Vue/React/Angular/HTML 前端 + Python 业务，不必维护 pywebview 入口、PyInstaller spec、安装器脚本。它把 pywebview 封装成"应用生成框架"：`ppx new/init/icon/dev/doctor/update/build` 一套 CLI 管理项目全生命周期。仅收录 `ppx-py`（Python 运行时/CLI/三端打包器），`ppx-js`（前端调用/事件订阅/TS 声明）不纳入。
 
 ### create_window 参数最全处
 
@@ -70,6 +78,18 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 
 **借鉴方案**：`webview.Window` 原生提供 `create_file_dialog`、`FileDialog` 枚举、`minimize`/`maximize`/`restore`/`toggle_fullscreen`/`destroy` 与 `webview.screens` 等能力，可直接封装给前端调用。这套封装可直接搬进任何 pywebview 应用做「前端控制原生窗口」——**纪律**：对话框返回值在不同平台是 `str`/`tuple`/`list`，必须归一化；窗口操作前判空避免启动期竞态。
 
+### pywebview API 精解 · PPX
+
+| API | 本例用法 | 要点 |
+|---|---|---|
+| `create_window(title, url, js_api, width, height, min_size, resizable, fullscreen, on_top, confirm_close, background_color)` | 全参数 | 本库参数最全一处 |
+| `webview.screens[0]` | 按分辨率比例定尺寸 | 多分辨率适配 |
+| `webview.start(debug, http_server=True, gui=)` | 内置服务 + 可选 CEF | `gui="cef"` 在 6.x 已退役 |
+| `js_api=JavascriptAPI(bridge)` | 单门面对象 | 门面转调 Bridge 内核 |
+| `window.evaluate_js(...)` | emit 推送 | ensure_ascii 防 U+2028/2029 |
+
+## 持久化与自更新子系统
+
 ### JsonStorage：线程安全的原子 KV 存储
 
 **源码机制**（[`storage/json_store.py`](../PPX/ppx_py/storage/json_store.py)）：`JsonStorage` 是「应用数据存在 bundle 外」的原子存储——
@@ -93,6 +113,8 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 配套 [`commands/update.py`](../PPX/ppx_py/commands/update.py) 是「框架自身更新」的更严版本：`fetch_manifest`+ `make_plan`带**兼容性门禁**——`IncompatibleUpdate`/`LegacyRelease`拒绝 V5↔V6 跨代迁移、拒绝降级，`apply_plan`原子替换、`_tree_signature`做更新前后树签名。这与成品浏览器常见的「版本清单 + 校验后原子替换」更新器是同一类模式，只是 PPX 多了兼容门禁。
 
 **借鉴方案**：点分版本比较、资产筛选、SHA256 校验、可取消下载的逻辑均为纯 Python，可直接搬进 pywebview 应用做自更新；`safe_asset_name` 的路径穿越防护是易漏的安全点。**纪律**：更新端点/资产名是易变值不写死进技能，只写「检查→比版本→筛选资产→校验→替换」稳定链。
+
+## 工程配套、配置与安全路径
 
 ### doctor / packaging / scaffold / dev：工程化配套
 
@@ -123,6 +145,31 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 
 > PPX 的「所有代码」可分三层消化——① pywebview 直接相关（bridge/application/services/system，正文 「桥接与状态同步」~五 + 续-1）；② 可借鉴的工程化机制（instance/paths/project/storage/update/spec，工程化配套 + 路径与打包机制）；③ 框架内部脚手架（cli/scaffold/settings/build/icon，附录 A 索引 + 源码符号地图）。三层都逐符号覆盖，没有「看了等于没看」的悬空文件。
 
+### 设计思想与原则 · PPX
+
+1. **框架而非应用**：把 pywebview 的窗口/桥/打包模式抽象成 CLI 驱动的代码生成器，业务开发者不碰底层。
+2. **最小暴露面**：`@api_method` 显式打标 + 单门面对象，JS 能调什么完全可控——比"投影整个对象"安全得多。
+3. **同步桥适配 async**：`_resolve_awaitable` 的 worker 线程手法，解决了 pywebview 同步 js_api 与 async 业务的错配。
+4. **OS 锁做单实例**：文件锁随进程崩溃自动释放，比命名互斥更稳；`release` 不 unlink 避免 inode 竞态。
+5. **三端打包自动化**：[`packaging/spec.py`](../PPX/ppx_py/packaging/spec.py) 生成 `.spec`，[`commands/build.py`](../PPX/ppx_py/commands/build.py) 一键出 Windows/macOS/Linux 客户端。
+
+### 可借鉴实践 · PPX
+
+- 前后端接口稳定优先：用 `@api_method('namespace.name')` 显式打标 + 结构化错误 `{code, message, request_id}`，别让前端直接调 Python 方法名。
+- 同步 js_api 里要跑 async 业务：用 `_resolve_awaitable` 的 daemon worker 线程手法。
+- 单实例用 OS 文件锁（`msvcrt.locking`/`fcntl.flock`），锁随崩溃释放，比命名互斥稳。
+- 推 JS 的字符串一律 `json.dumps(ensure_ascii=True)` 转义。
+
+## 局限批判与源码符号地图
+
+### 局限与批判 · PPX
+
+- **AGPL-3.0 强 copyleft**：与 examples 下其它 MIT 示例不同，若把其代码融入闭源项目有合规风险——本摘录仅作参考，不直接复用代码。
+- **上游不可信**：这是最关键的局限——正常使用 PPX 官方流程（`bash grab.sh`）会执行 dropper，绝不按上游 README 操作本摘录。
+- **手工策展、无自动同步**：好处是安全，代价是上游修复（如 bug fix）不会自动跟进，需人工审查后手动更新。
+- **CEF 后端已退役**：`gui="cef"` 在 6.x 不可用，复刻时应改为默认 WebView2。
+- **框架复杂度**：完整 PPX 是大型框架，仅收录 pywebview 相关部分，不是可运行项目——别期待 `pip install` 后直接跑。
+
 ### ppx_py 完整源码符号地图（囊括全部代码）
 
 > 本附录按文件列出 `ppx_py/` 的**全部**类/函数/方法，确保「所有代码」逐符号可定位。职责一句话概括；机制级展开见正文对应章节。这是纯索引，不重复正文。
@@ -150,40 +197,3 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 | [`update/application_update.py`](../PPX/ppx_py/update/application_update.py) | `_DownloadCancelled`；`ApplicationUpdater`（`check`/`download`/`cancel`/`compare_versions`/`select_asset`/`safe_asset_name`/`sha256_from_digest`/`bytes_to_size`；私 `_download_release`/`_get_release`/`_download`/`_remove`） |
 
 > 注：`__init__.py` 仅惰性导出公共名（`Application`/`Bridge`/`Settings`/`runtime`/`paths`）；`commands/__init__.py`、`packaging/__init__.py`、`services/__init__.py`、`storage/__init__.py`、`update/__init__.py` 均为重导出占位，无自有符号。
-
-### 它是什么 / 解决什么问题 · PPX
-
-PPX 用 Python + pywebview + PyInstaller + Web 前端，**一键生成 macOS/Windows/Linux 客户端**——开发者写 Vue/React/Angular/HTML 前端 + Python 业务，不必维护 pywebview 入口、PyInstaller spec、安装器脚本。它把 pywebview 封装成"应用生成框架"：`ppx new/init/icon/dev/doctor/update/build` 一套 CLI 管理项目全生命周期。仅收录 `ppx-py`（Python 运行时/CLI/三端打包器），`ppx-js`（前端调用/事件订阅/TS 声明）不纳入。
-
-### 设计思想与原则 · PPX
-
-1. **框架而非应用**：把 pywebview 的窗口/桥/打包模式抽象成 CLI 驱动的代码生成器，业务开发者不碰底层。
-2. **最小暴露面**：`@api_method` 显式打标 + 单门面对象，JS 能调什么完全可控——比"投影整个对象"安全得多。
-3. **同步桥适配 async**：`_resolve_awaitable` 的 worker 线程手法，解决了 pywebview 同步 js_api 与 async 业务的错配。
-4. **OS 锁做单实例**：文件锁随进程崩溃自动释放，比命名互斥更稳；`release` 不 unlink 避免 inode 竞态。
-5. **三端打包自动化**：[`packaging/spec.py`](../PPX/ppx_py/packaging/spec.py) 生成 `.spec`，[`commands/build.py`](../PPX/ppx_py/commands/build.py) 一键出 Windows/macOS/Linux 客户端。
-
-### pywebview API 精解 · PPX
-
-| API | 本例用法 | 要点 |
-|---|---|---|
-| `create_window(title, url, js_api, width, height, min_size, resizable, fullscreen, on_top, confirm_close, background_color)` | 全参数 | 本库参数最全一处 |
-| `webview.screens[0]` | 按分辨率比例定尺寸 | 多分辨率适配 |
-| `webview.start(debug, http_server=True, gui=)` | 内置服务 + 可选 CEF | `gui="cef"` 在 6.x 已退役 |
-| `js_api=JavascriptAPI(bridge)` | 单门面对象 | 门面转调 Bridge 内核 |
-| `window.evaluate_js(...)` | emit 推送 | ensure_ascii 防 U+2028/2029 |
-
-### 可借鉴实践 · PPX
-
-- 前后端接口稳定优先：用 `@api_method('namespace.name')` 显式打标 + 结构化错误 `{code, message, request_id}`，别让前端直接调 Python 方法名。
-- 同步 js_api 里要跑 async 业务：用 `_resolve_awaitable` 的 daemon worker 线程手法。
-- 单实例用 OS 文件锁（`msvcrt.locking`/`fcntl.flock`），锁随崩溃释放，比命名互斥稳。
-- 推 JS 的字符串一律 `json.dumps(ensure_ascii=True)` 转义。
-
-### 局限与批判 · PPX
-
-- **AGPL-3.0 强 copyleft**：与 examples 下其它 MIT 示例不同，若把其代码融入闭源项目有合规风险——本摘录仅作参考，不直接复用代码。
-- **上游不可信**：这是最关键的局限——正常使用 PPX 官方流程（`bash grab.sh`）会执行 dropper，绝不按上游 README 操作本摘录。
-- **手工策展、无自动同步**：好处是安全，代价是上游修复（如 bug fix）不会自动跟进，需人工审查后手动更新。
-- **CEF 后端已退役**：`gui="cef"` 在 6.x 不可用，复刻时应改为默认 WebView2。
-- **框架复杂度**：完整 PPX 是大型框架，仅收录 pywebview 相关部分，不是可运行项目——别期待 `pip install` 后直接跑。
