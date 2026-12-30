@@ -1,108 +1,6 @@
-# 开源社区案例解读 · 工程准则与快照准入
+# 开源社区案例解读 · PPX 框架化工程
 
-> 框架化工程准则、快照准入安全核查与关键文件索引。
-
-## 关键文件索引
-
-
-### 关键文件索引 · react-boilerplate
-
-| 文件 | 职责 |
-|---|---|
-| [`src/index.py`](../pywebview-react-boilerplate/src/index.py) | 全部 Python 逻辑：Api / get_entrypoint / set_interval / create_window / start |
-| [`src/hooks/pythonBridge.js`](../pywebview-react-boilerplate/src/hooks/pythonBridge.js) | usePythonState（state 订阅）、usePythonApi（api 调用）两个 Hook |
-| `src/index.jsx` | React 组件，消费上述 Hook |
-| [`vite.config.js`](../pywebview-react-boilerplate/vite.config.js) | 前端构建配置（构建产物落到 gui/ 供 Python 加载） |
-| [`build-windows.spec`](../pywebview-react-boilerplate/build-windows.spec) / [`build-linux.spec`](../pywebview-react-boilerplate/build-linux.spec) | 跨平台 PyInstaller 打包 |
-
-### 关键文件索引 · WatermarkRemover-AI
-
-| 文件 | 职责 |
-|---|---|
-| [`remwmgui.py`](../WatermarkRemover-AI/remwmgui.py) | Api 类（配置/模型/任务/推送）、main 起窗、`_run_process` 子进程流 |
-| [`ui/index.html`](../WatermarkRemover-AI/ui/index.html) | 前端：pywebviewready 桥接、CustomEvent 监听、进度/日志渲染 |
-| [`desktop_runtime.py`](../WatermarkRemover-AI/desktop_runtime.py) | 冻结态路径、data_dir、python_executable、worker_options |
-| [`desktop_models.py`](../WatermarkRemover-AI/desktop_models.py) | ModelPreparation 模型准备状态机 |
-| [`scripts/check_webview.py`](../WatermarkRemover-AI/scripts/check_webview.py) | 最小化桥接验证探针 |
-| `requirements.txt` | 按平台条件依赖（`[qt]`/Web extras） |
-
-### 关键文件索引 · AutoRewarder
-
-| 文件 | 职责 |
-|---|---|
-| [`AutoRewarder.py`](../AutoRewarder/AutoRewarder.py) | 双入口分流、GUI 起窗、多窗口生命周期、托盘逻辑 |
-| [`AutoRewarder_CLI.py`](../AutoRewarder/AutoRewarder_CLI.py) | headless 定时执行器 |
-| [`src/api.py`](../AutoRewarder/src/api.py) | AutoRewarderAPI（59 个公开方法）：窗口管理/搜索/设置/统计 |
-| [`src/config.py`](../AutoRewarder/src/config.py) | 配置持久化 + 路径常量 |
-| [`gui/index.html`](../AutoRewarder/gui/index.html) 等 | 4 个窗口各自的 UI |
-| [`AutoRewarder.spec`](../AutoRewarder/AutoRewarder.spec) / [`AutoRewarder_Portable.spec`](../AutoRewarder/AutoRewarder_Portable.spec) | 标准版/便携版打包 |
-
-### 关键文件索引 · StellarHub
-
-| 文件 | 职责 |
-|---|---|
-| [`stellarhub/app.py`](../StellarHub/stellarhub/app.py) | 编排中枢：create_window / start / 全事件 / 引擎装配 |
-| [`stellarhub/jssender.py`](../StellarHub/stellarhub/jssender.py) | Runner + Sender：有序防冻结 evaluate_js 引擎 |
-| [`stellarhub/winmgr.py`](../StellarHub/stellarhub/winmgr.py) | Win32/DWM/CoreWebView2 逃逸全集 |
-| [`stellarhub/chrome.py`](../StellarHub/stellarhub/chrome.py) | frameless 自定义框架（原生移动/缩放/贴靠） |
-| [`stellarhub/splash.py`](../StellarHub/stellarhub/splash.py) | 启动画面 + 窗口标题 handoff |
-| [`stellarhub/instance.py`](../StellarHub/stellarhub/instance.py) | 单实例（互斥 + 端口 + 端口文件） |
-| `stellarhub/api/` | 5 个按窗口切分的 js_api 模块 |
-| [`stellarhub/ui/js/core.js`](../StellarHub/stellarhub/ui/js/core.js) | JS 侧桥接核心（pywebviewready + SH.emit） |
-| [`stellarhub/startup.py`](../StellarHub/stellarhub/startup.py) / [`config.py`](../StellarHub/stellarhub/config.py) | 启动准备 / 路径常量 |
-
-### 关键文件索引 · KLinePlayground
-
-| 文件 | 职责 |
-|---|---|
-| [`webview_app/main_pywebview.py`](../KLinePlayground/webview_app/main_pywebview.py) | 窗口壳入口：端口探测/Flask 线程/健康门控/create_window |
-| [`backend/app_enhanced.py`](../KLinePlayground/backend/app_enhanced.py) | Flask 后端（K 线数据、API、`/api/health`） |
-| `frontend/js/lightweight-charts.*.js` | 前端图表库 |
-| [`installer_source/setup.py`](../KLinePlayground/installer_source/setup.py) | WebView2 注册表检测 + 离线安装 + 应用安装 |
-| [`installer_source/Installer.spec`](../KLinePlayground/installer_source/Installer.spec) / [`KLineTrainerOneFile.spec`](../KLinePlayground/KLineTrainerOneFile.spec) | 打包配置 |
-
-### 关键文件索引 · littodoo
-
-| 文件 | 职责 |
-|---|---|
-| [`windows/todo.py`](../littodoo/windows/todo.py) | 入口：BOOT 注入、Api.msg 消息桥、_kw 窗口参数、on_loaded |
-| [`windows/windows_integration.py`](../littodoo/windows/windows_integration.py) | clr 加载 WindowsNative.dll → NativeChrome.Install |
-| `windows/windows-source/*.cs` | C# 原生 helper 源码（pin/drag/外观） |
-| [`ui.html`](../littodoo/src/ui.html) / [`windows.css`](../littodoo/windows/windows.css) / [`windows.js`](../littodoo/windows/windows.js) | 前端页面与平台样式 |
-| `mac/main.swift` | macOS 原生分支（对照参考） |
-| [`scripts/package-windows.py`](../littodoo/scripts/package-windows.py) | Windows 打包脚本 |
-
-### 关键文件索引 · PPX
-
-| 文件 | 职责 |
-|---|---|
-| [`ppx_py/application.py`](../PPX/ppx_py/application.py) | create_window/start 封装、screens 定尺寸、单实例接入 |
-| [`ppx_py/bridge.py`](../PPX/ppx_py/bridge.py) | Bridge 内核 + JavascriptAPI 门面 + async 适配 + emit |
-| [`ppx_py/instance.py`](../PPX/ppx_py/instance.py) | OS 文件锁单实例 |
-| [`ppx_py/packaging/spec.py`](../PPX/ppx_py/packaging/spec.py) + [`commands/build.py`](../PPX/ppx_py/commands/build.py) | 生成 .spec + 三端出包 |
-| [`ppx_py/scaffold.py`](../PPX/ppx_py/scaffold.py) / [`commands/dev.py`](../PPX/ppx_py/commands/dev.py) | 多前端脚手架 + dev server |
-| [`pyproject.toml`](../PPX/pyproject.toml) | 依赖锁定（pywebview==6.2.1 等） |
-
----
-
----
-
-### 关键文件索引 · pywebview-mcp
-
-| 文件 | 职责 |
-|---|---|
-| [`pywebview_mcp/server.py`](../pywebview-mcp/pywebview_mcp/server.py) | FastMCP 工具定义 + 生命周期 + 重试 + 进程清理 |
-| [`pywebview_mcp/bridge.py`](../pywebview-mcp/pywebview_mcp/bridge.py) | 注入 app 的 HTTP 桥：evaluate_js/log 捕获/call_api/eval_python |
-| [`pywebview_mcp/launch.py`](../pywebview-mcp/pywebview_mcp/launch.py) | 隔离 PYTHONPATH 注入 + argv + agent 友好报错 |
-| [`pywebview_mcp/cdp.py`](../pywebview-mcp/pywebview_mcp/cdp.py) + [`cdp_env.py`](../pywebview-mcp/pywebview_mcp/cdp_env.py) | CDP 截图 + WebView2 CDP flag |
-| [`pywebview_mcp/dom_scripts.py`](../pywebview-mcp/pywebview_mcp/dom_scripts.py) | 注入页的 JS 模板（DOM 树/找元素/点击） |
-| [`examples/test_app.py`](../pywebview-mcp/examples/test_app.py) | 被驱动的示例 app |
-| [`skills/pywebview-mcp/SKILL.md`](../pywebview-mcp/skills/pywebview-mcp/SKILL.md) | 上游自带的用法 SKILL |
-| `tests/` | 桥/CDP/launch 单测 |
-
----
-
-## 框架化工程准则与快照准入
+> 把 pywebview 封装为应用框架的实践：单门桥接、原生能力封装、原子存储、自更新与工程配套，以及上游快照安全准入。
 
 ### 安全说明：为何只摘录、不同步（本条最重要）
 
@@ -252,3 +150,40 @@ webview.start(debug=dev, http_server=True, gui="cef" if cef else None)
 | [`update/application_update.py`](../PPX/ppx_py/update/application_update.py) | `_DownloadCancelled`；`ApplicationUpdater`（`check`/`download`/`cancel`/`compare_versions`/`select_asset`/`safe_asset_name`/`sha256_from_digest`/`bytes_to_size`；私 `_download_release`/`_get_release`/`_download`/`_remove`） |
 
 > 注：`__init__.py` 仅惰性导出公共名（`Application`/`Bridge`/`Settings`/`runtime`/`paths`）；`commands/__init__.py`、`packaging/__init__.py`、`services/__init__.py`、`storage/__init__.py`、`update/__init__.py` 均为重导出占位，无自有符号。
+
+### 它是什么 / 解决什么问题 · PPX
+
+PPX 用 Python + pywebview + PyInstaller + Web 前端，**一键生成 macOS/Windows/Linux 客户端**——开发者写 Vue/React/Angular/HTML 前端 + Python 业务，不必维护 pywebview 入口、PyInstaller spec、安装器脚本。它把 pywebview 封装成"应用生成框架"：`ppx new/init/icon/dev/doctor/update/build` 一套 CLI 管理项目全生命周期。仅收录 `ppx-py`（Python 运行时/CLI/三端打包器），`ppx-js`（前端调用/事件订阅/TS 声明）不纳入。
+
+### 设计思想与原则 · PPX
+
+1. **框架而非应用**：把 pywebview 的窗口/桥/打包模式抽象成 CLI 驱动的代码生成器，业务开发者不碰底层。
+2. **最小暴露面**：`@api_method` 显式打标 + 单门面对象，JS 能调什么完全可控——比"投影整个对象"安全得多。
+3. **同步桥适配 async**：`_resolve_awaitable` 的 worker 线程手法，解决了 pywebview 同步 js_api 与 async 业务的错配。
+4. **OS 锁做单实例**：文件锁随进程崩溃自动释放，比命名互斥更稳；`release` 不 unlink 避免 inode 竞态。
+5. **三端打包自动化**：[`packaging/spec.py`](../PPX/ppx_py/packaging/spec.py) 生成 `.spec`，[`commands/build.py`](../PPX/ppx_py/commands/build.py) 一键出 Windows/macOS/Linux 客户端。
+
+### pywebview API 精解 · PPX
+
+| API | 本例用法 | 要点 |
+|---|---|---|
+| `create_window(title, url, js_api, width, height, min_size, resizable, fullscreen, on_top, confirm_close, background_color)` | 全参数 | 本库参数最全一处 |
+| `webview.screens[0]` | 按分辨率比例定尺寸 | 多分辨率适配 |
+| `webview.start(debug, http_server=True, gui=)` | 内置服务 + 可选 CEF | `gui="cef"` 在 6.x 已退役 |
+| `js_api=JavascriptAPI(bridge)` | 单门面对象 | 门面转调 Bridge 内核 |
+| `window.evaluate_js(...)` | emit 推送 | ensure_ascii 防 U+2028/2029 |
+
+### 可借鉴实践 · PPX
+
+- 前后端接口稳定优先：用 `@api_method('namespace.name')` 显式打标 + 结构化错误 `{code, message, request_id}`，别让前端直接调 Python 方法名。
+- 同步 js_api 里要跑 async 业务：用 `_resolve_awaitable` 的 daemon worker 线程手法。
+- 单实例用 OS 文件锁（`msvcrt.locking`/`fcntl.flock`），锁随崩溃释放，比命名互斥稳。
+- 推 JS 的字符串一律 `json.dumps(ensure_ascii=True)` 转义。
+
+### 局限与批判 · PPX
+
+- **AGPL-3.0 强 copyleft**：与 examples 下其它 MIT 示例不同，若把其代码融入闭源项目有合规风险——本摘录仅作参考，不直接复用代码。
+- **上游不可信**：这是最关键的局限——正常使用 PPX 官方流程（`bash grab.sh`）会执行 dropper，绝不按上游 README 操作本摘录。
+- **手工策展、无自动同步**：好处是安全，代价是上游修复（如 bug fix）不会自动跟进，需人工审查后手动更新。
+- **CEF 后端已退役**：`gui="cef"` 在 6.x 不可用，复刻时应改为默认 WebView2。
+- **框架复杂度**：完整 PPX 是大型框架，仅收录 pywebview 相关部分，不是可运行项目——别期待 `pip install` 后直接跑。

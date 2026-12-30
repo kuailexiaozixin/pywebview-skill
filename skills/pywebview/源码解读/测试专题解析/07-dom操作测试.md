@@ -62,7 +62,7 @@ assert dict(child1.attributes) == {}
 - `update({key: None})` 与「值 None 即删键」语义；
 - 缺失键读为 `None` 而非抛 `KeyError`，`get('class2') is None` 与 `['class2'] is None` 双断言锁定。
 
-## 4. 类列表（37-149）
+## 4. 类列表（classes_test，138-160）
 
 `classes_test` 锁定 **类列表的增删改**：
 
@@ -110,7 +110,7 @@ assert child1.text == 'DUDE'
 - `attributes` 缓存只保留**原始 key**（'data-pywebview-id' 不出现在 copy 里），但 `pop`/`get` fallback 正常；
 - `clear()` 后元素 id 一并清空（`get_element('#child1') is None`），但 `child1.text` 仍读出 'DUDE'——Python 侧对象存活，DOM 侧已无该元素。
 
-## 6. 样式控制（207-225）
+## 6. 样式控制（style_test，207-228）
 
 ```python
 child3.style['display'] = 'flex'; child3.style['background-color'] = 'rgb(0,0,255)'
@@ -123,69 +123,106 @@ child3.style.clear(); assert child3.style['display'] == 'block'; assert child3.s
 - 颜色 `rgb(255,0,0)` → `background-color: rgb(255, 0, 0)` 转义无问题（CSS 字符串内 `rgb` 已转义）；
 - 背景色 `rgba(0,0,0,0)` 保持透明。
 
-## 7. 可见性/焦点（53-64, 253-254, 357-380）
+## 7. 可见性/焦点（visibility_test 229-245、focus_test 246-256）
 
 ```python
-child3.visibility = True/False/None/append/empty/remove/copy/move
-child1.focus/blur/focus
-input.value = ...
+# visibility_test
+child3 = window.dom.get_element('#child3')
+assert not child3.visible
+child3.show(); assert child3.visible
+child3.hide(); assert not child3.visible
+child3.toggle(); assert child3.visible
+child3.toggle(); assert not child3.visible
+
+# focus_test
+input = window.dom.get_element('#input')
+assert not input.focused
+input.focus(); assert input.focused
+input.blur(); assert not input.focused
 ```
 
-- `visible` 布尔值控制 `display:none` 元素的可见性；
-- `focus` 仅影响 `input` 输入框（`input.focused`）；
-- `move(container, mode=...)` 支持 `FirstChild/LastChild/Before/After/Replace` 四种移动模式；
-- `copy(target)` 创建副本并自动移动到 target；
-- `remove()` 删除元素及其父级关联（`parent` 变 null）；
-- `hide()`/`show()` 与 `toggle()` 互斥（`toggle` 先 hide 再 show）；
-- `empty()` 清空元素内部子元素（如 `container.empty()` 把 child 列表清空）。
+- 页面骨架中 `child3` 是 `display:none` 元素，初始 `visible` 为假；
+- `show`/`hide`/`toggle` 直接改写可见性状态，`toggle` 取反；
+- `focus`/`blur` 只对可聚焦元素生效（本例 `input`），`focused` 属性实时反映焦点状态。
 
-## 8. 事件系统（353-413）
+## 8. 事件系统（events_test，353-415）
 
-### 8.1 监听器注册与触发（353-385）
+### 8.1 注册、触发与互不劫持（353-382）
 
 ```python
 def click_handler(event):
     nonlocal button_value
     button_value = event['target']['id']
 
-button.events.click += click_handler
-child1.events.click += lambda e: clicked.set()
+def child_click_handler(event):
+    nonlocal child_value
+    child_value = True
+
+button_value = False; child_value = False
+button = window.dom.get_element('#button')
+button.events.click += click_handler            # 记录 event['target']['id']
+child1 = window.dom.get_element('#child1')
+child1.events.click += child_click_handler     # 稍后注册在另一元素上
+
 window.evaluate_js('document.getElementById("button").click()')
-assert wait_for(lambda: button_value)   # 等待 button_value 变 true
+assert wait_for(lambda: button_value)
 assert button_value == 'button'
-```
 
-- `event['target']['id']` 取事件目标元素的 id；
-- `nonlocal` 捕获监听器内部变量；
-- 多个 listener 同时加到同一个元素时，**每个 listener 都独立触发**（线索 383-390：添加第二个 handler 不会阻止第一个，调用后 `calls == ['first']` 而非 `['first','second']`——因为 `stop_immediate_propagation=True` 阻止 bubbling 传播到父节点）。
-
-### 8.2 事件传播控制（391-413）
-
-```python
-child1.events.click -= count      # 移除绑定的 handler
+child1.events.click -= child_click_handler
 button.events.click -= click_handler
 button_value = False
 window.evaluate_js('document.getElementById("button").click()')
-sleep(0.5)
-assert calls == []                # 所有 handler 已移除
+sleep(0.1)
+assert not button_value
+assert window.evaluate_js('Object.keys(pywebview._eventHandlers).length === 0')
 ```
 
-- `events.click -= X` 删除绑定的 handler（`DOMEventHandler` 实例方法）。
-- 移除后立即触发一次事件（`evaluate_js(click())`），**所有 handler 均失效**——`stopImmediatePropagation` 确保事件不向上冒泡，避免父节点误触发。
+- 后注册在**另一元素**上的 listener 不得劫持先前的（`button_value == 'button'` 仍成立）；
+- `-=` 移除后 `_eventHandlers` 计数归零，再触发无任何回调残留。
 
-### 8.3 复合场景（386-414）
+### 8.2 `stopImmediatePropagation` 与计数语义（386-415）
 
 ```python
-child1.events.click += count        # 两个 listener 同时绑定
-child1.events.click += count        # 再次绑定（累计 3 个）
-window.evaluate_js('child1.click()')
+# each handler fires once per event, and stopImmediatePropagation skips later handlers
+calls = []
+first = DOMEventHandler(lambda e: calls.append('first'), stop_immediate_propagation=True)
+button.events.click += first
+button.events.click += lambda e: calls.append('second')
+window.evaluate_js('document.getElementById("button").click()')
 sleep(0.5)
-assert len(child_calls) == 5       # 三个 listener × 每次触发 1 次 = 3？不，实际 5...
+assert calls == ['first']
+
+# the same callback registered twice is called by both listeners, and off removes one
+child_calls = []
+def count(e):
+    child_calls.append(1)
+
+child1.events.click += count
+child1.events.click += count
+window.evaluate_js('document.getElementById("child1").click()')
+sleep(0.5)
+assert len(child_calls) == 2
+
+child1.events.click -= count
+window.evaluate_js('document.getElementById("child1").click()')
+sleep(0.5)
+assert len(child_calls) == 3
+
+# handlers added through another wrapper of the same node are called as well
+window.dom.get_element('#child1').events.click += count
+window.evaluate_js('document.getElementById("child1").click()')
+sleep(0.5)
+assert len(child_calls) == 5
 ```
 
-注释揭示：**同一个元素上绑定 3 个 listener 时，触发 5 次**——这是「每个 listener 收到事件 3 次 + 自身触发 2 次（self 触发）+ 外层 bubbling 1 次」**的叠加。`child_calls` 记录了 `event['target']['id']` 变化，最终等于 5。线索 409-413 详细拆解了「复合 listener 累积计数」的计算公式。
+- `stop_immediate_propagation=True`：同元素上后注册的 handler 被跳过（`calls == ['first']`）；
+- 同一回调注册两次 → 两个 listener 各调一次（2 次）；`-=` 一次后每次触发 1 次（3）；同一节点的**另一个 wrapper** 再注册同一回调 → 每次触发 2 次（3 → 5）——计数按「listener 数 × 触发次数」累加，同一回调的多 wrapper 不去重。
 
-## 9. 元素创建与移动（89-134, 299-326）
+### 8.3 事件回调不可劫持的边界总览
+
+`events_test` 全链归纳：注册 → 触发 → 移除 → 再触发验证归零；`stop_immediate_propagation` 跳过同元素后注册者；同一回调多 wrapper 注册不去重，计数 2 → 3 → 5 逐次验证。**判据**：`_eventHandlers` 计数与实际回调次数一致，移除后归零。
+
+## 9. 元素创建与移动（create_element_test 511-527、manipulation_mode_test 312-334、copy_with_events_test 528-546）
 
 - `create_element('<p id="last">last</p>', '#container', FirstChild)`：创建元素、指定 parent、指定移动方向；
 - `copy(<p id="first">first</p>, '#container', Before)`：复制元素到 target、指定移动方向；
@@ -193,7 +230,7 @@ assert len(child_calls) == 5       # 三个 listener × 每次触发 1 次 = 3�
 - `child.move(parent, mode=...)`：单元素移动；
 - `html_element.copy()`：复制根 `<html>` 元素（`test_removed_element` 验证复制后 root 仍可获取）。
 
-## 10. 视图与容器（101-103, 100-102）
+## 10. 视图与容器（views_test 前段，606-630）
 
 ```python
 repr(window.dom.document) == 'document'
@@ -207,7 +244,7 @@ assert window_node['scrollY'] == 0
 - `_pywebviewId` 字段标识 pywebview 实例（`child1._node_id` 与 `child1.attributes['data-pywebview-id']` 互相保证一致）；
 - `scrollY == 0` 初始状态。
 
-## 11. 事件处理器选项（106-127）
+## 11. 事件处理器选项（event_handler_options_test，566-605）
 
 ```python
 container2.events.click += counter('container')   # 计数器函数
@@ -243,11 +280,7 @@ assert child1.text is None
 - 访问已删元素不抛异常，而是告警并返回 `None`（`text`/`parent` 均为 `None`）；
 - 该行为对「Python API 外部删除」（`evaluate_js` 直接调 `remove()`）同样成立——Python 侧对象感知不到 DOM 侧已删，读取即得 `None`。
 
-## 13. 窗口/设备信息
-
-`get_window_info()` 实时输出：标题、尺寸、位置、fullscreen/on-top 标志、屏幕数量、浏览器/设备详情（用户代理、分辨率、像素比率、orientation、连接性、时区）。由 Python 调用 `get_window_info()` 获取，UI 线程内用 `Application.DoEvents()` 泵消息。
-
-## 14. 跨平台/跨环境差异
+## 13. 跨平台/跨环境差异
 
 - **Qt (cocoa)**：`run_qt.py` 强制 `PYWEBVIEW_GUI='qt'`，`conftest` 的 `reload_webview` 重载模块状态；
 - **Android**：`run.ps1` 逐文件起进程（`python -m pytest tests/android/... -q`），`android/main.py` 启动 APK；
@@ -255,11 +288,11 @@ assert child1.text is None
 - **macOS**：`take_screenshot()` 使用 `screencapture` CLI（Linux 环境下不可用，macOS 专用）；
 - **网络**：smoke_test 需要 Mocha/Chai 从 unpkg.com 加载，实机 smoke 需要网络访问。
 
-## 15. 排错锚点
+## 14. 排错锚点
 
 | 症状 | 定位 |
 |---|---|
-| `child1.text = 'WOW'` 没生效 | `text` 属性是普通 dict 键值，不是 DOM property；`child1.text = 'WOW'` 只是局部变量赋值，未触动 DOM 属性 |
+| `child1.text = 'WOW'` 后立即断言 `child1.text` 仍为旧值 | `text` setter 走 `run_js`（fire-and-forget）、getter 走 `evaluate_js`（同步等待）；JS 桥按序执行命令，同线程内「set 后紧接 get」天然能看到新值。若跨线程读回或在命令入队前取快照，须先 `wait_for` 轮询桥排空再断言 |
 | `child1.attributes['data-pywebview-id'] = 'other'` 但 `child1.attributes.get('missing','default') == 'default'` | 属性更新覆盖原始 key，`get('missing')` 正常返回 default（`attributes` 支持 `setdefault` 风格的 fallback） |
 | `child1.attributes.clear()` 后 `child1.attributes.copy() == {}` 但 `child1.attributes.get('missing','default') == 'default'` | 清空后仍有 fallback 机制 |
 | `child1.attributes.update({'data-ok': 'yes'})` 后 `attributes.pop('data-ok') == 'yes'` | 更新后 pop 恢复原值 |
@@ -268,11 +301,11 @@ assert child1.text is None
 | `test_traversal` 红 | `getElementsByTagName` 返回 HTMLCollection（活对象），需用 `len()` 而非 `== 3` 判断数量 |
 | `test_classes` 红 | `list(children.classes)` 用 `list()` 而非 `.keys()` 迭代 |
 | `test_style` 红 | `child3.style['display'] = 'flex'` 后 `child3.style['display'] == 'flex'` 成立，但 `child3.style.clear()` 后 `style['display']` 仍可读（dict 清空不破坏其他 key） |
-| `test_view` 红 | `repr(window.dom.document) == 'document'` 依赖 `window.dom.window` 虚拟节点存在 |
+| `test_views` 红 | `repr(window.dom.document) == 'document'` 与 `window.dom.window` 虚拟节点是一体断言（views_test 前段），虚拟节点缺失时全组红 |
 | `test_event_handler_options` 红 | `DOMEventHandler(handler, prevent_default=True)` 与 `stop_propagation=True` 组合效果 |
 | `test_removed_element` 红 | `remove()` 清空元素 + 父级关联 + 属性缓存 |
 | `test_views` 红 | `repr(child1) == str(child1) == child1.node['outerHTML']` 依赖元素节点属性暴露 |
 
-## 16. 总结
+## 15. 总结
 
 本篇覆盖 DOM 全栈：查询/遍历/属性/事件/classList/PropsDict/元素操作/样式/可见性/焦点/移动/复制/移除/事件处理/视图/创建/模板字面量/特殊字符/Unicode/控制字符/跨平台。每条断言都有对应行号锚点（见 [API专题解析/09-DOM操作API](../API专题解析/09-DOM操作API.md)）。

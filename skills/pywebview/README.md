@@ -30,7 +30,7 @@ python sync_upstream.py --check     # 只读：报告各来源是否有新提交
 
 - **[`SKILL.md`](skills/pywebview/SKILL.md)** — 唯一入口：上游同步机制、速查表（现象 → 阶段 → 文档）、阶段 × 文档 × 判据总索引，以及从需求到可分发的工作流 SOP。
 - **[`源码解读/`](skills/pywebview/源码解读/README.md)** — 上游 `pywebview/webview/` 源码解读（模块地图与行为路由、平台后端与原生能力接入、不变式与诊断表、数据流与跨语言桥接、测试套件断言）。
-- **[`官方案例解读/`](skills/pywebview/官方案例解读/README.md)** — 官方 `examples/` 最小示例按功能专题分 10 篇解读（桥接与求值、窗口生命周期、窗口几何与视觉控制、内容与 DOM、原生对话框与数据、进程内 CDP 调用、打包与冻结、服务与就绪门、完整项目骨架、系统外壳与未封装能力）。
+- **[`官方案例解读/`](skills/pywebview/官方案例解读/README.md)** — 官方 `examples/` 最小示例按功能专题分 10 篇解读（桥接与求值、窗口生命周期、窗口几何与视觉控制、内容与 DOM、原生对话框与数据、CDP 两条路线（进程内调用与远程调试端口）、打包与冻结、服务与就绪门、完整项目骨架、系统外壳与未封装能力）。
 - **[`开源社区案例/开源社区案例解读/`](skills/pywebview/开源社区案例/开源社区案例解读/README.md)** — 社区真实项目（StellarHub、KLinePlayground 等）按功能主题组织的机制级深度解读；其中手工策展的 PPX 随仓库分发，其余来源由同步机制补全。
 - **根目录三份同步机制脚本** — [`sync_upstream.py`](skills/pywebview/sync_upstream.py)（同步执行器）、[`track_upstream.py`](skills/pywebview/track_upstream.py)（四线漂移检测）、[`check_self_authored_contract.py`](skills/pywebview/check_self_authored_contract.py)（自研文件防覆盖契约）。本技能不含项目脚手架、UI 验证或自动化脚本。
 
