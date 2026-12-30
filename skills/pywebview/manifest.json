@@ -219,7 +219,7 @@
       "ref": "main",
       "subpath": "microsoft-edge/webview2",
       "pinned_sha": "0376a376213321284a5d5e3923679c0d0ba4d1fd",
-      "last_synced": "2026-12-20",
+      "last_synced": "2026-12-29",
       "snapshot_sha256": "6318180684728398cad0c3b1f41a0624aa09a3dae3b51dc0b0d04f1b66a178d6",
       "_note": "微软官方 WebView2 一手文档（concepts/how-to/get-started/reference/platforms/samples/release-notes）。pywebview 底下就是 WebView2，此源是查原生机制/API 边界/企业分发策略的权威依据；references 与解读不重复其内容、只引用。三段式同步，剔除图片。"
     },
