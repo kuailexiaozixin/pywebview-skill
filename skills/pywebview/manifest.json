@@ -145,9 +145,9 @@
       "local_dir": "pywebview",
       "repo": "r0x0r/pywebview",
       "ref": "master",
-      "pinned_sha": "3b5606715bb35467d96a3d831de37b920af4e993",
-      "last_synced": "2026-12-20",
-      "snapshot_sha256": "fa0725532255c09cdd0c97fa63fcf952fd8d3415c96d365ffccf9f00d7a0f794"
+      "pinned_sha": "f269094288db1d4a8422baf99924529f5542c5bd",
+      "last_synced": "2026-12-31",
+      "snapshot_sha256": "f298360a30a683a2cba925e7676d07b9f4bc5a1f55606d6b9d2bad18f5e3647c"
     },
     {
       "id": "pywebview-react-boilerplate",
@@ -239,22 +239,34 @@
     "_note": "社区案例 scope 白名单（apply_scope）：仅保留 pywebview 相关代码——文本源码内容命中 SCOPE_CONTENT_RE，或路径命中 keep / keep_globs；其余（图片/视频/模型/exe/dll/无关文档/前端构建产物）不拉取。keep 用于保留解读文档引用但本身不含 pywebview 字样的文件。仅 tarball 通道生效（社区案例均走该通道）。",
     "pywebview-react-boilerplate": {
       "keep": [
+        "build-linux.spec",
+        "build-windows.spec",
+        "src/hooks/pythonBridge.js",
+        "src/index.py",
         "vite.config.js"
       ]
     },
     "stellarhub": {
       "keep": [
-        "run.py",
         "designs/index.html",
+        "packaging/StellarHub.iss",
+        "run.py",
         "stellarhub/__init__.py",
+        "stellarhub/app.py",
         "stellarhub/chrome.py",
-        "stellarhub/instance.py",
-        "stellarhub/paths.py",
-        "stellarhub/settings.py",
-        "stellarhub/tray.py",
+        "stellarhub/config.py",
         "stellarhub/engine/__init__.py",
         "stellarhub/engine/system.py",
-        "stellarhub/ui/js/window.js"
+        "stellarhub/instance.py",
+        "stellarhub/jssender.py",
+        "stellarhub/paths.py",
+        "stellarhub/settings.py",
+        "stellarhub/splash.py",
+        "stellarhub/startup.py",
+        "stellarhub/tray.py",
+        "stellarhub/ui/js/core.js",
+        "stellarhub/ui/js/window.js",
+        "stellarhub/winmgr.py"
       ],
       "keep_globs": [
         "stellarhub/platform/*",
@@ -265,19 +277,28 @@
       "keep": [
         "desktop_models.py",
         "desktop_runtime.py",
-        "remwm.py",
         "lama_inpaint/__init__.py",
         "lama_inpaint/__main__.py",
         "lama_inpaint/runtime.py",
-        "pyproject.toml"
+        "pyproject.toml",
+        "remwm.py",
+        "remwmgui.py",
+        "scripts/build_windows.py",
+        "scripts/check_desktop.py",
+        "scripts/check_webview.py",
+        "ui/index.html"
       ]
     },
     "autorewarder": {
       "keep": [
+        "AutoRewarder.py",
         "AutoRewarder.spec",
+        "AutoRewarder_CLI.py",
         "AutoRewarder_Portable.spec",
-        "src/config.py",
-        "src/accounts/settings.py"
+        "gui/index.html",
+        "src/accounts/settings.py",
+        "src/api.py",
+        "src/config.py"
       ],
       "keep_globs": [
         "src/__init__.py",
@@ -286,23 +307,36 @@
     },
     "KLinePlayground": {
       "keep": [
+        "KLineTrainerOneFile.spec",
         "backend/app_enhanced.py",
+        "installer_source/Installer.spec",
         "installer_source/setup.py",
-        "installer_source/Installer.spec"
+        "webview_app/main_pywebview.py"
       ]
     },
     "littodoo": {
       "keep": [
         "scripts/package-windows.py",
+        "src/ui.html",
+        "windows/todo.py",
+        "windows/windows-source/Launcher.cs",
         "windows/windows.css",
-        "windows/windows_integration.py",
-        "windows/windows-source/Launcher.cs"
+        "windows/windows.js",
+        "windows/windows_integration.py"
       ]
     },
     "pywebview-mcp": {
       "keep": [
+        "examples/test_app.py",
         "pywebview_mcp/__init__.py",
-        "pywebview_mcp/cdp.py"
+        "pywebview_mcp/__main__.py",
+        "pywebview_mcp/bridge.py",
+        "pywebview_mcp/cdp.py",
+        "pywebview_mcp/cdp_env.py",
+        "pywebview_mcp/dom_scripts.py",
+        "pywebview_mcp/launch.py",
+        "pywebview_mcp/server.py",
+        "skills/pywebview-mcp/SKILL.md"
       ]
     }
   }

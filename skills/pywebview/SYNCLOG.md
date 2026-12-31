@@ -45,3 +45,4 @@
 | 2026-12-29 | littodoo | scope 裁剪（仅留 pywebview 相关代码） | bcd646a93a7a | 16 文件（原 30） |
 | 2026-12-29 | pywebview-mcp | scope 裁剪（仅留 pywebview 相关代码） | 0da11a2671da | 21 文件（不变） |
 | 2026-12-29 | webview2-docs | subtree/tree-api | 0376a3762133 | 337 文件 |
+| 2026-12-31 | pywebview-core | tarball | f269094288db | 259 文件 |
