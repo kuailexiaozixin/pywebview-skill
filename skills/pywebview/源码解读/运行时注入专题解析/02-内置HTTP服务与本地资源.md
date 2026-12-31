@@ -1,6 +1,10 @@
-# 外壳工程专题解析 · 内置 HTTP 服务与本地资源
+# 运行时注入专题解析 · 内置 HTTP 服务与本地资源
 
-> 说明 pywebview 内置 Bottle 服务的路径根、Host 校验与目录边界，以及 `ALLOW_FILE_URLS` 的源码语义。外壳注入与导航见 [外壳注入与导航生命周期](01-外壳注入与导航生命周期.md)，设置与调试见 [设置、调试与冻结](04-设置调试与冻结.md)。
+> 说明 pywebview 内置 Bottle 服务的路径根、Host 校验与目录边界，以及 `ALLOW_FILE_URLS` 的源码语义。文档注入与导航见 [文档注入与导航生命周期](01-文档注入与导航生命周期.md)。
+
+# 运行时注入专题解析 · 内置 HTTP 服务与本地资源
+
+> 说明 pywebview 内置 Bottle 服务的路径根、Host 校验与目录边界，以及 `ALLOW_FILE_URLS` 的源码语义。外壳注入与导航见 [外壳注入与导航生命周期](01-文档注入与导航生命周期.md)，设置与调试见 [设置、调试与冻结](../API专题解析/17-设置、调试与冻结.md)。
 
 内容入口决定服务是否启动。[官方 Usage 指南](../../pywebview/docs/guide/usage.md) 与 [`window.py`](../../pywebview/webview/window.py) 的 `_resolve_url()` 区分三种形态：相对路径（如 `src/index.html`）自动启动内置 Bottle 服务；传入 WSGI app 对象（如 Flask 实例）时把该对象作为 URL 并为该窗口起独立服务；绝对路径或 `file://` 前缀直开本地文件而不经过内置服务，官方不建议该方式，因其分发受限且受渲染器文件策略约束。多窗口场景下，[架构指南](../../pywebview/docs/guide/architecture.md) 明确加载本地文件的窗口共享同一内置服务，加载 WSGI 应用的窗口各自独立，并可用 `create_window(http_port=...)` 与 `server_args` 指定窗口级端口与服务参数。
 
