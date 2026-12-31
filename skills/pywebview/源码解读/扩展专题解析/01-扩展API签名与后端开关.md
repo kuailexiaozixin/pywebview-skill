@@ -15,6 +15,8 @@
 
 这些签名仅是命令层/元数据层核实，不等同于扩展已在真实窗口加载成功；下文逐条说明在 pywebview 中能走通到哪一步。官方 API 清单见 [WebView2 官方功能与 API 全景](../../docs/Microsoft%20Edge%20WebView2%20Runtime/concepts/overview-features-apis.md) 的 Browser extensions 节，pywebview 侧的安全模型（最小暴露面、来源校验、文件 URL 限制）见 [官方安全文档](../../pywebview/docs/guide/security.md) 与 [跨域桥接](../../pywebview/docs/guide/interdomain.md)；扩展内容脚本与 `js_api` 同处页面上下文，引入不受信任扩展等同于扩大原生能力面，按该安全文档收敛权限。
 
+按文档的授权模型进一步约束扩展：桥接能力属于单个文档并在导航时撤销，由 [`util.py`](../../pywebview/webview/util.py) 的 `js_api_auto_origin` / `_js_api_trusted_origins` 判定，扩展内容脚本所在页面若不在 `ALLOWED_ORIGINS` 或未由 Python 主动加载，就拿不到 `pywebview.api`；[官方安全文档](../../pywebview/docs/guide/security.md) 的 CSP 部分还明确：JS API、`run_js` 与 `window.state` 不需要 `'unsafe-eval'`，而 `evaluate_js` 与基于它的 DOM API 需要，因此启用严格 CSP 时，扩展脚本若要调用 `evaluate_js`/DOM API 就必须允许 `'unsafe-eval'`，否则应只用 `run_js` 与 `window.state`。
+
 ## 路线一：在 pywebview 后端打开环境开关并加载未打包扩展
 
 理论链路是「打开 `AreBrowserExtensionsEnabled` → 创建环境与控制器 → 取 `Profile` → `AddBrowserExtensionAsync(ext_dir)` → 按需启停或移除」，但在 pywebview 的两个 Windows 后端中接入条件不同：
