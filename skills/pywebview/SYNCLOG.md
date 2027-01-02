@@ -7,6 +7,7 @@
 
 | 日期 | 范围 | 变更摘要 |
 |---|---|---|
+| 2026-12-31 | `check_self_authored_contract.py` / `manifest.json` / `sync_upstream.py` / `track_upstream.py` / `SYNCLOG.md` / 上游快照许可证 | 治理同步链：manifest 新增 `pin_type`/`license_files` 并禁止 exclude 剔除 LICENSE，恢复 7 个来源的 `LICENSE` 与 watermark 的 `THIRD_PARTY_NOTICES.md` 并更新指纹；`sync_upstream.py` 移除第三方镜像与 release EXE 死代码，改流式解包、同卷原子替换、指纹判定本地完整性，子树同步加未认证配额预检与并发逐 blob 校验，`--check` 新增 `--only`/`--fail-on-stale` 且 `--force` 不再造成假 stale；`track_upstream.py` 子树改比 tree SHA、远端不可达判异常并纳入许可证锚点；契约纳入 README 链接/锚点与 manifest 治理校验，链接下限 575→1500 |
 | 2026-12-28 | `SKILL.md` / `README.md` / `check_self_authored_contract.py` / `SYNCLOG.md` | 修复 SKILL.md frontmatter（首行被编辑器改写为 `***`、description 折叠缩进丢失、收尾 `---` 变长横线，恢复为可解析结构并补回 `license: MIT`）；仓库收敛为根目录唯一 README（`skills/pywebview/` 内不再含 README，本地与仓库根同内容）；自研契约把 README 移出本地链接检查（其链接按仓库树书写），仍保留在防覆盖清单 |
 | 2026-12-28 | `源码解读/03` / `官方案例解读/04` / `SKILL.md` / `sync_upstream.py` / `track_upstream.py` / `check_self_authored_contract.py` / `manifest.json` / `README.md` / `.gitignore` | 回流 WebView2 运行经验：诊断表补 4 行（159 白屏条件 `--no-sandbox`、私有模式关窗删目录异常、JS 回调同步建窗死锁、复用旧壳页面级 CDP 握手）；04 补 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` 与 `--remote-allow-origins` 收敛口径；阶段 7 沉淀 token + host 白名单 + 最小 CDP 暴露面三件套；指纹改全文件 SHA-256 并由 track 复用唯一实现，补齐全部 10 源指纹；自研契约新增相对链接断链/越界、外部技能引用与本机路径检查（下限 575 条）；同步器支持快照缺失时补拉与非 Windows 保留备份；README 补开源首次同步说明，LICENSE 纳入自研资产 |
 | 2026-12-28 | `sync_upstream.py` / `track_upstream.py` / `check_self_authored_contract.py` / `SKILL.md` / `README.md` / `manifest.json` / `SYNCLOG.md` / `源码解读/03,05` / `官方案例解读/01` | 移除除上游同步机制外的全部自研脚本与模板；三份同步机制脚本迁至根目录并修正 `SKILL_ROOT`、运行命令与自研资产防覆盖清单；全量更新引用与诊断/质检口径 |
@@ -46,3 +47,4 @@
 | 2026-12-29 | pywebview-mcp | scope 裁剪（仅留 pywebview 相关代码） | 0da11a2671da | 21 文件（不变） |
 | 2026-12-29 | webview2-docs | subtree/tree-api | 0376a3762133 | 337 文件 |
 | 2026-12-31 | pywebview-core | tarball | f269094288db | 259 文件 |
+| 2027-01-02 | pywebview-core | tarball | 02afe141f7c9 | 259 文件 |

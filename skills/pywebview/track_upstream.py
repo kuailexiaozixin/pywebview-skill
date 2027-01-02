@@ -1,72 +1,50 @@
 #!/usr/bin/env python3
-"""pywebview 技能上游漂移检测（四线）。
+"""pywebview 技能上游漂移检测（五线）。
 
 用法:
-    python track_upstream.py            # 报告状态
-    python track_upstream.py --strict   # 任何漂移即 exit 1
+    python track_upstream.py            # 报告状态（只读，信息性退出 0）
+    python track_upstream.py --strict   # 任一线异常（含远端不可达）即 exit 1
 
-四线:
-  1. 远端最新 SHA vs manifest pinned_sha（信息性；--strict 时失败）
-  2. 功能代码存在性锚点（webview/*.py 核心文件在）
-  3. manifest 自洽性（pinned_sha 非空、snapshot_sha256 与本地指纹一致）
-  4. 自研文件防覆盖契约（自研资产在位且未落入上游快照目录）
+五线:
+  1. 远端 pin vs manifest pinned_sha（commit 源比 commit SHA；tree 源比子树 tree SHA）
+  2. 功能代码/许可证存在性锚点
+  3. manifest 自洽性（pinned_sha、local_dir、snapshot_sha256 全量指纹）
+  4. 自研文件防覆盖契约
+  5. scope keep/keep_globs 在位检查
 """
 from __future__ import annotations
 
-import json
-import subprocess
-import sys
-from pathlib import Path
+import argparse
+import fnmatch
 
-SKILL_ROOT = Path(__file__).resolve().parent
-MANIFEST = SKILL_ROOT / "manifest.json"
-
-
-def latest_sha(repo: str, ref: str) -> str | None:
-    patterns = [f"refs/heads/{ref}", f"refs/tags/{ref}^{{}}"]
-    try:
-        r = subprocess.run(
-            ["git", "ls-remote", f"https://github.com/{repo}.git", *patterns],
-            capture_output=True, text=True, timeout=30)
-        if r.returncode != 0:
-            return None
-        for line in r.stdout.splitlines():
-            parts = line.split()
-            if len(parts) == 2 and parts[1] in patterns:
-                return parts[0]
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return None
-
-
-def _fingerprint(local_dir: Path, exclude_globs: tuple[str, ...] = ()) -> str:
-    """计算快照指纹：唯一实现在 sync_upstream._snapshot_fingerprint（全文件 SHA-256）。
-
-    两处各写一份哈希极易在截断长度/排序口径上漂移，这里只做转发；发布 EXE 由
-    release 块的 release_sha256 独立管理，按 exe_glob 排除。
-    """
-    from sync_upstream import _snapshot_fingerprint
-    return _snapshot_fingerprint(local_dir, exclude_globs)
+from sync_upstream import (
+    SKILL_ROOT,
+    _inject_github_token,
+    _snapshot_fingerprint,
+    load_manifest,
+    remote_pin,
+)
 
 
 def track() -> bool:
-    cfg = json.loads(MANIFEST.read_text(encoding="utf-8-sig"))
+    cfg = load_manifest()
     all_ok = True
 
     print("=== Line 1: Remote drift ===")
     for src in cfg["sources"]:
+        sid = src["id"]
         pinned = src.get("pinned_sha", "")
-        remote = latest_sha(src["repo"], src["ref"])
+        remote = remote_pin(src)
         if remote is None:
-            print(f"  [?] {src['id']}: cannot reach GitHub, skipping")
-            continue
-        if remote == pinned:
-            print(f"  [OK] {src['id']}: no drift ({pinned[:12]})")
+            print(f"  [?] {sid}: 无法获取远端 pin（网络/API 不可达），状态未知")
+            all_ok = False
+        elif remote == pinned:
+            print(f"  [OK] {sid}: no drift ({pinned[:12]})")
         else:
-            print(f"  [!] {src['id']}: remote {remote[:12]} != pinned {pinned[:12]} (sync needed)")
+            print(f"  [!] {sid}: remote {remote[:12]} != pinned {pinned[:12]} (sync needed)")
             all_ok = False
 
-    print("\n=== Line 2: Functional code anchors ===")
+    print("\n=== Line 2: Functional code / license anchors ===")
     anchors = {
         "pywebview-core": [
             "pywebview/webview/__init__.py",
@@ -114,9 +92,12 @@ def track() -> bool:
     }
     for src in cfg["sources"]:
         sid = src["id"]
-        for rel in anchors.get(sid, []):
+        paths = list(anchors.get(sid, []))
+        paths += [f"{src['local_dir'].rstrip('/')}/{rel}"
+                  for rel in src.get("license_files", [])]
+        for rel in paths:
             path = SKILL_ROOT / rel
-            if path.is_file():
+            if path.is_file() and path.stat().st_size > 0:
                 print(f"  [OK] {rel} ({path.stat().st_size} B)")
             else:
                 print(f"  [MISS] {rel}")
@@ -137,8 +118,7 @@ def track() -> bool:
             all_ok = False
             continue
         if snap:
-            exe_glob = src.get("release", {}).get("exe_glob", "")
-            actual = _fingerprint(local_dir, (exe_glob,) if exe_glob else ())
+            actual = _snapshot_fingerprint(local_dir)
             if actual == snap:
                 print(f"  [OK] {sid}: snapshot fingerprint matches")
             else:
@@ -153,6 +133,30 @@ def track() -> bool:
     if check_self_authored(["--strict"]) != 0:
         all_ok = False
 
+    print("\n=== Line 5: scope keep entries present in snapshots ===")
+    for src in cfg["sources"]:
+        scope_entry = (cfg.get("scope") or {}).get(src["id"]) or {}
+        keep = scope_entry.get("keep", []) or []
+        keep_globs = scope_entry.get("keep_globs", []) or []
+        if not keep and not keep_globs:
+            continue
+        local_dir = SKILL_ROOT / src["local_dir"]
+        for rel in keep:
+            p = local_dir / rel
+            if p.is_file():
+                print(f"  [OK] {src['id']}: keep {rel}")
+            else:
+                print(f"  [!] {src['id']}: keep 死项 {rel}（上游已删除/改名？更新 keep 或解读文档）")
+                all_ok = False
+        for g in keep_globs:
+            hits = [p for p in local_dir.rglob("*") if p.is_file()
+                    and fnmatch.fnmatch(p.relative_to(local_dir).as_posix(), g)]
+            if hits:
+                print(f"  [OK] {src['id']}: keep_glob {g} ({len(hits)} files)")
+            else:
+                print(f"  [!] {src['id']}: keep_glob 空命中 {g}（上游目录结构变更？）")
+                all_ok = False
+
     print()
     if all_ok:
         print("All clear, no drift detected.")
@@ -161,8 +165,15 @@ def track() -> bool:
     return all_ok
 
 
-if __name__ == "__main__":
-    strict = "--strict" in sys.argv
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="pywebview 技能上游漂移检测（五线）")
+    parser.add_argument("--strict", action="store_true",
+                        help="任一线异常（含远端不可达）即 exit 1")
+    args = parser.parse_args(argv)
+    _inject_github_token()
     ok = track()
-    if strict and not ok:
-        sys.exit(1)
+    return 0 if ok or not args.strict else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
